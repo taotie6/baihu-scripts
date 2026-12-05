@@ -18,6 +18,12 @@
 | `ALIYUNDRIVE_ACCOUNTS` | 机密 | 多账号登录态 |
 | `ALIYUNDRIVE_ACCOUNTS_FILE` | 普通 | 账号文件路径 |
 
+### banana-travelsim
+
+| 变量 | 类型 | 原因 |
+| --- | --- | --- |
+| `BANANA_TRAVELSIM_CARDS` | 机密 | ICCID 是 SIM/eSIM 个人设备标识，且配置中包含多张卡的身份信息 |
+
 ### iios-checkin
 
 | 变量 | 类型 | 原因 |
