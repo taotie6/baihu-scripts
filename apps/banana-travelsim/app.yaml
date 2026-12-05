@@ -1,15 +1,15 @@
 spec_version: "v1"
 id: "banana-travelsim"
 name: "Banana Travel SIM 流量查询"
-version: "1.0.0"
+version: "1.0.1"
 author: "taotie6"
 category: "生活工具"
-last_commit: "2026-12-05T00:00:00+08:00"
+last_commit: "2026-12-05T16:00:00+08:00"
 template:
   - tag: "BananaTravelSim"
   - mise_languages: "node@23.11.1"
-description: "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单，并合并为一条白虎原生通知。"
-homepage: "https://simcheck.bananatravelsim.com/"
+description: "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单并合并通知；官方新接口需 CAP 验证，旧接口恢复前可能返回 502。"
+homepage: "https://www.bananatravelsim.com/zh-Hant/pages/simcheck"
 build_opts:
   force_setup: false
   skip_setup: false
@@ -61,7 +61,7 @@ sync_rules:
 scenarios:
   - id: "standard"
     name: "每日流量汇总"
-    description: "每天 09:00 查询全部 SIM/eSIM，并合并发送一条通知，随机延迟最多 5 分钟。"
+    description: "每天 09:00 查询全部 SIM/eSIM 并合并通知；若官方接口返回 502 或要求 CAP 验证，任务会失败并通知。"
     default: true
     task_presets:
       query-traffic:

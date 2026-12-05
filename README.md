@@ -17,7 +17,7 @@
 | 应用 | 说明 | Manifest |
 | --- | --- | --- |
 | [aliyundrive-checkin](apps/aliyundrive-checkin/) | **已归档**：领取奖励需要官方客户端 | [app.yaml](apps/aliyundrive-checkin/app.yaml) |
-| [banana-travelsim](apps/banana-travelsim/) | Banana Travel SIM/eSIM 多卡流量查询与合并通知 | [app.yaml](apps/banana-travelsim/app.yaml) |
+| [banana-travelsim](apps/banana-travelsim/) | Banana Travel SIM/eSIM 多卡流量查询与合并通知；官方新接口需 CAP 验证 | [app.yaml](apps/banana-travelsim/app.yaml) |
 | [iios-checkin](apps/iios-checkin/) | iios.fun 每日签到，支持单账号与多账号 | [app.yaml](apps/iios-checkin/app.yaml) |
 | [ipcheck-pool-checkin](apps/ipcheck-pool-checkin/) | 蹬蹬堂订阅池账号密码登录与每日签到 | [app.yaml](apps/ipcheck-pool-checkin/app.yaml) |
 | [qieman-adjust-alert](apps/qieman-adjust-alert/) | 工作日 14:40 检查且慢顾投计划当日调仓，有更新才通知 | [app.yaml](apps/qieman-adjust-alert/app.yaml) |

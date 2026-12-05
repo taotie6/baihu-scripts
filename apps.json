@@ -1,9 +1,9 @@
 {
   "version": "v1",
   "branch": "main",
-  "generated_at": "2026-12-04T16:00:00Z",
-  "generated_at_utc8": "2026-12-05 00:00:00",
-  "build_time": "2026-12-05 00:00:00",
+  "generated_at": "2026-12-05T08:00:00Z",
+  "generated_at_utc8": "2026-12-05 16:00:00",
+  "build_time": "2026-12-05 16:00:00",
   "total_apps": 12,
   "apps": [
     {
@@ -99,12 +99,12 @@
       "spec_version": "v1",
       "id": "banana-travelsim",
       "name": "Banana Travel SIM 流量查询",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "author": "taotie6",
       "category": "生活工具",
-      "last_commit": "2026-12-05T00:00:00+08:00",
-      "description": "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单，并合并为一条白虎原生通知。",
-      "homepage": "https://simcheck.bananatravelsim.com/",
+      "last_commit": "2026-12-05T16:00:00+08:00",
+      "description": "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单并合并通知；官方新接口需 CAP 验证，旧接口恢复前可能返回 502。",
+      "homepage": "https://www.bananatravelsim.com/zh-Hant/pages/simcheck",
       "build_opts": {
         "force_setup": false,
         "skip_setup": false,
@@ -153,7 +153,7 @@
         {
           "id": "standard",
           "name": "每日流量汇总",
-          "description": "每天 09:00 查询全部 SIM/eSIM，并合并发送一条通知，随机延迟最多 5 分钟。",
+          "description": "每天 09:00 查询全部 SIM/eSIM 并合并通知；若官方接口返回 502 或要求 CAP 验证，任务会失败并通知。",
           "default": true,
           "task_presets": {
             "query-traffic": {
@@ -166,9 +166,9 @@
       "scenarios_count": 1,
       "app_dir": "banana-travelsim",
       "manifest_path": "apps/banana-travelsim/app.yaml",
-      "manifest_raw": "spec_version: \"v1\"\nid: \"banana-travelsim\"\nname: \"Banana Travel SIM 流量查询\"\nversion: \"1.0.0\"\nauthor: \"taotie6\"\ncategory: \"生活工具\"\nlast_commit: \"2026-12-05T00:00:00+08:00\"\ntemplate:\n  - tag: \"BananaTravelSim\"\n  - mise_languages: \"node@23.11.1\"\ndescription: \"查询多张 Banana Travel SIM/eSIM 的剩余流量与订单，并合并为一条白虎原生通知。\"\nhomepage: \"https://simcheck.bananatravelsim.com/\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 0 9 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/banana-travelsim/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- node --check\n    \"{app_dir}/repo/apps/banana-travelsim/main/run.cjs\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- node --check \"{app_dir}/repo/apps/banana-travelsim/main/run.cjs\"\nenv_schema:\n  - key: \"BANANA_TRAVELSIM_CARDS\"\n    label: \"SIM/eSIM 卡配置 JSON\"\n    type: \"secret\"\n    required: true\n    description: \"JSON 数组；每项包含 name（可选）、iccid、simType（SIM 或 eSIM）。ICCID 属于个人设备标识，必须保存在机密变量。\"\n    placeholder: '[{\"name\":\"主卡\",\"iccid\":\"8986...\",\"simType\":\"eSIM\"}]'\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/banana-travelsim/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"query-traffic\"\n      name: \"Banana Travel SIM 流量查询\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"node run.cjs\"\n      default_cron: \"0 0 9 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日流量汇总\"\n    description: \"每天 09:00 查询全部 SIM/eSIM，并合并发送一条通知，随机延迟最多 5 分钟。\"\n    default: true\n    task_presets:\n      query-traffic:\n        enabled: true\n        cron: \"0 0 9 * * *\"\n",
+      "manifest_raw": "spec_version: \"v1\"\nid: \"banana-travelsim\"\nname: \"Banana Travel SIM 流量查询\"\nversion: \"1.0.1\"\nauthor: \"taotie6\"\ncategory: \"生活工具\"\nlast_commit: \"2026-12-05T16:00:00+08:00\"\ntemplate:\n  - tag: \"BananaTravelSim\"\n  - mise_languages: \"node@23.11.1\"\ndescription: \"查询多张 Banana Travel SIM/eSIM 的剩余流量与订单并合并通知；官方新接口需 CAP 验证，旧接口恢复前可能返回 502。\"\nhomepage: \"https://www.bananatravelsim.com/zh-Hant/pages/simcheck\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 0 9 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/banana-travelsim/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- node --check\n    \"{app_dir}/repo/apps/banana-travelsim/main/run.cjs\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- node --check \"{app_dir}/repo/apps/banana-travelsim/main/run.cjs\"\nenv_schema:\n  - key: \"BANANA_TRAVELSIM_CARDS\"\n    label: \"SIM/eSIM 卡配置 JSON\"\n    type: \"secret\"\n    required: true\n    description: \"JSON 数组；每项包含 name（可选）、iccid、simType（SIM 或 eSIM）。ICCID 属于个人设备标识，必须保存在机密变量。\"\n    placeholder: '[{\"name\":\"主卡\",\"iccid\":\"8986...\",\"simType\":\"eSIM\"}]'\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/banana-travelsim/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"query-traffic\"\n      name: \"Banana Travel SIM 流量查询\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"node run.cjs\"\n      default_cron: \"0 0 9 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日流量汇总\"\n    description: \"每天 09:00 查询全部 SIM/eSIM 并合并通知；若官方接口返回 502 或要求 CAP 验证，任务会失败并通知。\"\n    default: true\n    task_presets:\n      query-traffic:\n        enabled: true\n        cron: \"0 0 9 * * *\"\n",
       "manifest_url": "https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/banana-travelsim/app.yaml",
-      "updated_at": "2026-12-05 00:00:00"
+      "updated_at": "2026-12-05 16:00:00"
     },
     {
       "spec_version": "v1",

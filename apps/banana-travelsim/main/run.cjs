@@ -12,7 +12,7 @@ const API_URL = 'https://simcheck.bananatravelsim.com/api/storefront/sim-check';
 const CONFIG_ENV = 'BANANA_TRAVELSIM_CARDS';
 const SCRIPT_NAME = 'Banana Travel SIM 流量';
 const DEFAULT_TIMEOUT_MS = 30_000;
-const DISPLAY_TIME_ZONE = 'Asia/Shanghai';
+const DISPLAY_TIME_ZONE = 'UTC';
 const USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) ' +
   'AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';

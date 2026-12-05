@@ -65,13 +65,13 @@ test('returns actionable errors for missing or malformed configuration', () => {
   assert.match(parseCardsConfig('"text"').errors[0], /JSON 数组/);
 });
 
-test('formats data and dates for the China timezone', () => {
+test('formats data and dates in Banana GMT+0 time', () => {
   assert.equal(formatData(null), '-');
   assert.equal(formatData(0), '0 MB');
   assert.equal(formatData(512), '512 MB');
   assert.equal(formatData(1536), '1.50 GB');
   assert.equal(formatDate('2026-06-20T15:59:59.000Z'), '2026-06-20');
-  assert.equal(formatDate('2026-06-20T16:00:00.000Z'), '2026-06-21');
+  assert.equal(formatDate('2026-06-20T16:00:00.000Z'), '2026-06-20');
   assert.equal(formatDate('not-a-date'), 'not-a-date');
 });
 
