@@ -362,11 +362,11 @@
       "spec_version": "v1",
       "id": "muse-checkin",
       "name": "Muse 工作台每日签到",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": "taotie6",
       "category": "福利签到",
       "last_commit": "2026-12-13T00:00:00+08:00",
-      "description": "Muse 工作台每日积分签到，使用浏览器 Cookie 登录。",
+      "description": "Muse 工作台每日积分签到，并检测 Cookie/Token 有效性；积分超过 100 时推送提醒。",
       "homepage": "https://muse.hmgpro.shop",
       "build_opts": {
         "force_setup": false,
@@ -399,9 +399,18 @@
           "command": "python checkin.py",
           "default_cron": "0 10 8 * * *",
           "enabled": true
+        },
+        {
+          "id": "monitor-cookie-and-credits",
+          "name": "Muse Token 检测与积分提醒",
+          "source": "repo",
+          "language": "{mise_languages}",
+          "command": "python monitor.py",
+          "default_cron": "0 0 9 * * *",
+          "enabled": true
         }
       ],
-      "tasks_count": 1,
+      "tasks_count": 2,
       "env_schema": [
         {
           "key": "MUSE_COOKIE",
@@ -416,12 +425,16 @@
         {
           "id": "standard",
           "name": "每日签到",
-          "description": "每天 08:10 执行，随机延迟最多 5 分钟。",
+          "description": "每天 08:10 签到，09:00 检测 Cookie/Token 并在积分超过 100 时提醒。",
           "default": true,
           "task_presets": {
             "daily-checkin": {
               "enabled": true,
               "cron": "0 10 8 * * *"
+            },
+            "monitor-cookie-and-credits": {
+              "enabled": true,
+              "cron": "0 0 9 * * *"
             }
           }
         }
@@ -429,7 +442,7 @@
       "scenarios_count": 1,
       "app_dir": "muse-checkin",
       "manifest_path": "apps/muse-checkin/app.yaml",
-      "manifest_raw": "spec_version: \"v1\"\nid: \"muse-checkin\"\nname: \"Muse 工作台每日签到\"\nversion: \"1.0.0\"\nauthor: \"taotie6\"\ncategory: \"福利签到\"\nlast_commit: \"2026-12-13T00:00:00+08:00\"\ntemplate:\n  - tag: \"MuseCheckin\"\n  - mise_languages: \"python@3.12.11\"\ndescription: \"Muse 工作台每日积分签到，使用浏览器 Cookie 登录。\"\nhomepage: \"https://muse.hmgpro.shop\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 10 8 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/muse-checkin/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- python -c \"import requests\"\n    && mise exec {mise_languages} -- python -m py_compile\n    \"{app_dir}/repo/apps/muse-checkin/main/checkin.py\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- python -m pip install -r \"{app_dir}/repo/apps/muse-checkin/main/requirements.txt\"\n    mise exec {mise_languages} -- python -m py_compile \"{app_dir}/repo/apps/muse-checkin/main/checkin.py\"\nenv_schema:\n  - key: \"MUSE_COOKIE\"\n    label: \"Muse Cookie\"\n    type: \"secret\"\n    required: true\n    description: \"浏览器请求头中的完整 Cookie，或仅填写 __Host-muse_sid 的值。Cookie 过期后需重新获取。\"\n    placeholder: \"__Host-muse_sid=...\"\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/muse-checkin/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"daily-checkin\"\n      name: \"Muse 工作台每日签到\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"python checkin.py\"\n      default_cron: \"0 10 8 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日签到\"\n    description: \"每天 08:10 执行，随机延迟最多 5 分钟。\"\n    default: true\n    task_presets:\n      daily-checkin:\n        enabled: true\n        cron: \"0 10 8 * * *\"\n",
+      "manifest_raw": "spec_version: \"v1\"\nid: \"muse-checkin\"\nname: \"Muse 工作台每日签到\"\nversion: \"1.1.0\"\nauthor: \"taotie6\"\ncategory: \"福利签到\"\nlast_commit: \"2026-12-13T00:00:00+08:00\"\ntemplate:\n  - tag: \"MuseCheckin\"\n  - mise_languages: \"python@3.12.11\"\ndescription: \"Muse 工作台每日积分签到，并检测 Cookie/Token 有效性；积分超过 100 时推送提醒。\"\nhomepage: \"https://muse.hmgpro.shop\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 10 8 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/muse-checkin/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- python -c \"import requests\"\n    && mise exec {mise_languages} -- python -m py_compile\n    \"{app_dir}/repo/apps/muse-checkin/main/checkin.py\"\n    \"{app_dir}/repo/apps/muse-checkin/main/monitor.py\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- python -m pip install -r \"{app_dir}/repo/apps/muse-checkin/main/requirements.txt\"\n    mise exec {mise_languages} -- python -m py_compile \"{app_dir}/repo/apps/muse-checkin/main/checkin.py\"\n    mise exec {mise_languages} -- python -m py_compile \"{app_dir}/repo/apps/muse-checkin/main/monitor.py\"\nenv_schema:\n  - key: \"MUSE_COOKIE\"\n    label: \"Muse Cookie\"\n    type: \"secret\"\n    required: true\n    description: \"浏览器请求头中的完整 Cookie，或仅填写 __Host-muse_sid 的值。Cookie 过期后需重新获取。\"\n    placeholder: \"__Host-muse_sid=...\"\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/muse-checkin/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"daily-checkin\"\n      name: \"Muse 工作台每日签到\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"python checkin.py\"\n      default_cron: \"0 10 8 * * *\"\n      enabled: true\n    - id: \"monitor-cookie-and-credits\"\n      name: \"Muse Token 检测与积分提醒\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"python monitor.py\"\n      default_cron: \"0 0 9 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日签到\"\n    description: \"每天 08:10 签到，09:00 检测 Cookie/Token 并在积分超过 100 时提醒。\"\n    default: true\n    task_presets:\n      daily-checkin:\n        enabled: true\n        cron: \"0 10 8 * * *\"\n      monitor-cookie-and-credits:\n        enabled: true\n        cron: \"0 0 9 * * *\"\n",
       "manifest_url": "https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/muse-checkin/app.yaml",
       "updated_at": "2026-12-13 00:00:00"
     },

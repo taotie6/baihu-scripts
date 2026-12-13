@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "muse-checkin"
 name: "Muse 工作台每日签到"
-version: "1.0.0"
+version: "1.1.0"
 author: "taotie6"
 category: "福利签到"
 last_commit: "2026-12-13T00:00:00+08:00"
 template:
   - tag: "MuseCheckin"
   - mise_languages: "python@3.12.11"
-description: "Muse 工作台每日积分签到，使用浏览器 Cookie 登录。"
+description: "Muse 工作台每日积分签到，并检测 Cookie/Token 有效性；积分超过 100 时推送提醒。"
 homepage: "https://muse.hmgpro.shop"
 build_opts:
   force_setup: false
@@ -34,10 +34,12 @@ setup:
     mise exec {mise_languages} -- python -c "import requests"
     && mise exec {mise_languages} -- python -m py_compile
     "{app_dir}/repo/apps/muse-checkin/main/checkin.py"
+    "{app_dir}/repo/apps/muse-checkin/main/monitor.py"
   install: |
     mise install {mise_languages}
     mise exec {mise_languages} -- python -m pip install -r "{app_dir}/repo/apps/muse-checkin/main/requirements.txt"
     mise exec {mise_languages} -- python -m py_compile "{app_dir}/repo/apps/muse-checkin/main/checkin.py"
+    mise exec {mise_languages} -- python -m py_compile "{app_dir}/repo/apps/muse-checkin/main/monitor.py"
 env_schema:
   - key: "MUSE_COOKIE"
     label: "Muse Cookie"
@@ -60,12 +62,22 @@ sync_rules:
       command: "python checkin.py"
       default_cron: "0 10 8 * * *"
       enabled: true
+    - id: "monitor-cookie-and-credits"
+      name: "Muse Token 检测与积分提醒"
+      source: "repo"
+      language: "{mise_languages}"
+      command: "python monitor.py"
+      default_cron: "0 0 9 * * *"
+      enabled: true
 scenarios:
   - id: "standard"
     name: "每日签到"
-    description: "每天 08:10 执行，随机延迟最多 5 分钟。"
+    description: "每天 08:10 签到，09:00 检测 Cookie/Token 并在积分超过 100 时提醒。"
     default: true
     task_presets:
       daily-checkin:
         enabled: true
         cron: "0 10 8 * * *"
+      monitor-cookie-and-credits:
+        enabled: true
+        cron: "0 0 9 * * *"

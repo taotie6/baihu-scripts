@@ -91,7 +91,7 @@ class CheckinTests(unittest.TestCase):
     def test_success_posts_once_and_reports_reward(self) -> None:
         client, session, logs = self.client(
             [
-                FakeResponse(200, {}),
+                FakeResponse(200, {"user": {"id": 1}}),
                 FakeResponse(200, {"checked": False}),
                 FakeResponse(200, {"reward": 20}),
                 FakeResponse(200, {"balance": 40, "streak": 2, "checked_days": 2}),
@@ -107,7 +107,7 @@ class CheckinTests(unittest.TestCase):
     def test_conflict_already_checked_is_success(self) -> None:
         client, _session, logs = self.client(
             [
-                FakeResponse(200, {}),
+                FakeResponse(200, {"user": {"id": 1}}),
                 FakeResponse(200, {"checked": False}),
                 FakeResponse(409, {"error": "今天已经签到过了"}),
                 FakeResponse(200, {"balance": 40, "streak": 2}),
@@ -123,10 +123,17 @@ class CheckinTests(unittest.TestCase):
         self.assertFalse(MODULE.run_checkin(client, logs.append))
         self.assertIn("Cookie 无效或已过期", "\n".join(logs))
 
+    def test_session_without_user_reports_expired_cookie(self) -> None:
+        client, session, logs = self.client([FakeResponse(200, {})])
+
+        self.assertFalse(MODULE.run_checkin(client, logs.append))
+        self.assertEqual([call["method"] for call in session.calls], ["GET"])
+        self.assertIn("Cookie 无效或已过期", "\n".join(logs))
+
     def test_5xx_is_retried(self) -> None:
         client, session, logs = self.client(
             [
-                FakeResponse(200, {}),
+                FakeResponse(200, {"user": {"id": 1}}),
                 FakeResponse(503, {"error": "temporary"}),
                 FakeResponse(200, {"checked": True}),
                 FakeResponse(200, {"balance": 40}),
@@ -143,7 +150,7 @@ class CheckinTests(unittest.TestCase):
         secret = "test-cookie-value"
         client, _session, logs = self.client(
             [
-                FakeResponse(200, {}),
+                FakeResponse(200, {"user": {"id": 1}}),
                 FakeResponse(500, {"error": f"server echoed {secret}"}),
                 FakeResponse(500, {"error": f"server echoed {secret}"}),
                 FakeResponse(500, {"error": f"server echoed {secret}"}),

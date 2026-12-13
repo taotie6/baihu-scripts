@@ -5,6 +5,7 @@
 - 直接使用浏览器 Cookie 登录，无需账号密码
 - 自动查询今日签到状态，已签到时不重复提交
 - 服务端返回“今天已经签到过了”时按幂等成功处理
+- 独立任务检测 Cookie/Token 是否有效，并在积分超过 100 时提醒
 - Cookie 失效、限流和服务异常均有明确日志
 - Cookie 不会写入日志或仓库，服务端异常回显也会被脱敏
 
@@ -16,8 +17,8 @@
 https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/muse-checkin/app.yaml
 ```
 
-默认每天 `08:10` 执行，Cron 为六位表达式 `0 10 8 * * *`，并有最多
-5 分钟的随机延迟。
+默认每天 `08:10` 执行签到（Cron `0 10 8 * * *`，最多随机延迟 5 分钟），
+每天 `09:00` 执行 Token 检测与积分提醒（Cron `0 0 9 * * *`）。
 
 ## 获取 Cookie
 
@@ -40,10 +41,34 @@ Cookie 无效或已过期，请退出网页并重新登录，然后再次获取 
 如需签到结果通知，请在白虎任务的“通知配置”中选择通知渠道，并开启成功、
 失败和超时事件。
 
+## Token 检测与积分提醒
+
+应用包含独立任务「Muse Token 检测与积分提醒」，默认每天 `09:00` 运行
+`monitor.py`。任务会先校验 Cookie/Token，再读取当前积分，日志最后一行为：
+
+```text
+NOTIFY_MUSE=1 当前积分：120，超过 100
+NOTIFY_MUSE=0 当前积分：80，未超过 100
+NOTIFY_MUSE=1 Cookie 无效或已过期，请更新 MUSE_COOKIE
+NOTIFY_MUSE=1 积分查询失败：HTTP 500 请求失败
+```
+
+打开该任务的“通知配置”：
+
+1. 选择通知渠道。
+2. 开启成功事件和携带尾部日志。
+3. 用日志变量正则 `NOTIFY_MUSE=1` 作为发送条件。
+
+这样只在积分超过 100、Cookie 失效或检测失败时推送；正常且积分未超过
+100 时输出 `NOTIFY_MUSE=0`。预期内的检测结果会让任务以成功状态退出，
+避免同一提醒同时触发成功和失败通知。
+
 ## 文件
 
 - `main/checkin.py`：签到入口与 HTTP 请求逻辑。
+- `main/monitor.py`：Cookie/Token 检测、积分读取与提醒门控。
 - `test/test_checkin.py`：Cookie 规范化、签到状态、幂等、重试和脱敏测试。
+- `test/test_monitor.py`：Token 检测、积分阈值和提醒标记测试。
 
 本地测试：
 

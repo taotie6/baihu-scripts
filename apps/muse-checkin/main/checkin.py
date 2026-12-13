@@ -200,8 +200,8 @@ class MuseClient:
         raise MuseRequestError(f"网络请求失败（{type(last_network_error).__name__}）")
 
 
-    def validate_session(self) -> None:
-        self._request("GET", "/session")
+    def validate_session(self) -> dict[str, Any]:
+        return self._request("GET", "/session")
 
     def get_checkins(self) -> dict[str, Any]:
         return self._request("GET", "/credits/checkins")
@@ -225,6 +225,12 @@ def checked_today(status: dict[str, Any]) -> bool:
                 if isinstance(day.get("checked"), bool):
                     return day["checked"]
     raise MuseFormatError("签到状态返回格式异常，未找到 checked 字段")
+
+
+def session_authenticated(session: dict[str, Any]) -> bool:
+    """即使接口返回 200，也必须包含非空 user 才算登录成功。"""
+    user = session.get("user")
+    return isinstance(user, dict) and bool(user)
 
 
 def _log_overview(client: MuseClient, log_fn: Callable[[str], None]) -> None:
@@ -254,7 +260,7 @@ def run_checkin(
     log_fn: Callable[[str], None] = log,
 ) -> bool:
     try:
-        client.validate_session()
+        session = client.validate_session()
     except MuseApiError as error:
         if _auth_error(error):
             log_fn(
@@ -266,6 +272,13 @@ def run_checkin(
         return False
     except MuseError as error:
         log_fn(f"[Muse] ERROR: 登录态校验失败：{client._safe(error)}")
+        return False
+
+    if not session_authenticated(session):
+        log_fn(
+            "[Muse] ERROR: Cookie 无效或已过期，"
+            f"请重新获取 {COOKIE_NAME} 后更新 MUSE_COOKIE"
+        )
         return False
 
     log_fn("[Muse] 登录态有效")
