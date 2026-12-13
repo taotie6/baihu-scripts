@@ -18,13 +18,15 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 
 
 QIEMAN_BASE_URL = "https://qieman.com"
+DEFAULT_BAIHU_NOTIFY_URL = "http://localhost:8052/api/v1/notify/send"
+TOKEN_EXPIRY_MARKER = "NOTIFY_TOKEN_EXPIRY"
 DEFAULT_PLANS = OrderedDict(
     (
         ("LONG_WIN", "长赢指数150计划"),
@@ -990,7 +992,7 @@ def sync_feishu(reports: list[dict[str, Any]], disabled: bool) -> str:
 def token_expiry_notification(
     token: str, *, now: datetime | None = None
 ) -> str:
-    """生成白虎日志变量门控行，不包含 Token 或账户信息。"""
+    """生成稳定的到期状态标记，不包含 Token 或账户信息。"""
     if not token.strip():
         return "NOTIFY_TOKEN_EXPIRY=0 未配置 QIEMAN_ACCESS_TOKEN"
     try:
@@ -1010,14 +1012,150 @@ def token_expiry_notification(
     return f"NOTIFY_TOKEN_EXPIRY=0 且慢访问令牌剩余 {days_left} 天"
 
 
+def should_notify_token_expiry(marker: str) -> bool:
+    """只有标记为 1 时才允许发送到期提醒。"""
+    return marker.startswith(f"{TOKEN_EXPIRY_MARKER}=1 ")
+
+
+class BaihuPushConfig:
+    """白虎脚本直推配置；通知 Token 与渠道 ID 必须同时存在。"""
+
+    def __init__(self, token: str, channel: str, url: str) -> None:
+        self.token = token
+        self.channel = channel
+        self.url = url
+
+    @classmethod
+    def from_env(cls) -> "BaihuPushConfig | None":
+        token = _env_value("BHPKG_NOTIFY_TOKEN")
+        channel = _env_value("BHPKG_NOTIFY_CHANNEL")
+        if not token and not channel:
+            return None
+        if not token or not channel:
+            raise ValueError(
+                "白虎直推需要同时配置 BHPKG_NOTIFY_TOKEN 与 "
+                "BHPKG_NOTIFY_CHANNEL"
+            )
+        url = _env_value("BHPKG_NOTIFY_URL", DEFAULT_BAIHU_NOTIFY_URL)
+        if not url:
+            raise ValueError("BHPKG_NOTIFY_URL 不能为空")
+        return cls(token, channel, url)
+
+
+def _truncate(content: str, limit: int = 3500) -> str:
+    if len(content) > limit:
+        return content[: max(1, limit - 8)].rstrip() + "\n…内容已截断"
+    return content
+
+
+def _redact_error(error: object, secrets: tuple[str, ...]) -> str:
+    message = str(error)
+    for secret in secrets:
+        if secret:
+            message = message.replace(secret, "[REDACTED]")
+    return message
+
+
+def push_baihu(
+    config: BaihuPushConfig,
+    title: str,
+    content: str,
+    *,
+    log_fn: Callable[[str], None] = log,
+) -> bool:
+    """通过白虎通知 API 直推一条 Markdown 消息，失败只记录脱敏错误。"""
+    try:
+        response = requests.post(
+            config.url,
+            headers={"notify-token": config.token},
+            json={
+                "channel_id": config.channel,
+                "title": title,
+                "content": _truncate(content),
+                "options": {"format": "markdown"},
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or data.get("code") != 200:
+            code = data.get("code") if isinstance(data, dict) else "未知"
+            message = data.get("msg") if isinstance(data, dict) else ""
+            raise RuntimeError(message or f"返回代码 {code}")
+        result = data.get("data")
+        if isinstance(result, dict) and result.get("success") is False:
+            raise RuntimeError(result.get("error") or "通知渠道发送失败")
+        return True
+    except Exception as error:
+        detail = _redact_error(error, (config.token,))
+        log_fn(f"ERROR: 白虎直推失败：{detail}")
+        return False
+
+
+def notify_token_expiry(
+    marker: str,
+    *,
+    log_fn: Callable[[str], None] = log,
+) -> int:
+    """仅在到期标记为 1 时直推；未配置直推时保留任务通知兼容路径。"""
+    if not should_notify_token_expiry(marker):
+        return 0
+
+    try:
+        config = BaihuPushConfig.from_env()
+    except ValueError as error:
+        log_fn(f"ERROR: {error}")
+        return 1
+
+    if config is None:
+        log_fn(
+            "WARN: 当前需要提醒，但未配置白虎直推；"
+            "请配置 BHPKG_NOTIFY_TOKEN 与 BHPKG_NOTIFY_CHANNEL"
+        )
+        return 0
+
+    content = f"{marker}\n\n检测时间：{datetime.now(tz=_timezone()):%Y-%m-%d %H:%M:%S}"
+    if not push_baihu(config, "且慢 Token 到期提醒", content, log_fn=log_fn):
+        return 1
+    log_fn("白虎直推：已发送")
+    return 0
+
+
+def send_test_notification(log_fn: Callable[[str], None] = log) -> int:
+    """验证白虎通知 Token、渠道 ID 与接口地址是否配置正确。"""
+    try:
+        config = BaihuPushConfig.from_env()
+    except ValueError as error:
+        log_fn(f"ERROR: {error}")
+        return 1
+    if config is None:
+        log_fn(
+            "ERROR: 未配置 BHPKG_NOTIFY_TOKEN 与 "
+            "BHPKG_NOTIFY_CHANNEL，无法测试直推"
+        )
+        return 1
+
+    if not push_baihu(
+        config,
+        "且慢 Token 到期提醒测试",
+        "如果你收到这条消息，说明白虎脚本直推配置正确。",
+        log_fn=log_fn,
+    ):
+        return 1
+    log_fn("白虎直推测试：已发送")
+    return 0
+
+
 def check_token_expiry() -> int:
     try:
         token = _env_value("QIEMAN_ACCESS_TOKEN")
     except ValueError as exc:
-        print(f"NOTIFY_TOKEN_EXPIRY=1 {exc}", flush=True)
-        return 0
-    print(token_expiry_notification(token), flush=True)
-    return 0
+        marker = f"{TOKEN_EXPIRY_MARKER}=1 {exc}"
+    else:
+        marker = token_expiry_notification(token)
+    result = notify_token_expiry(marker)
+    print(marker, flush=True)
+    return result
 
 
 def parse_args() -> argparse.Namespace:
@@ -1038,7 +1176,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--check-token-expiry",
         action="store_true",
-        help="仅检查且慢 Token 到期日，输出白虎通知门控标记",
+        help="检查且慢 Token 到期日，并在需要时直推提醒",
+    )
+    parser.add_argument(
+        "--test-notify",
+        action="store_true",
+        help="发送一条白虎直推测试消息，不需要且慢 Token",
     )
     parser.add_argument("--no-feishu", action="store_true", help="本次不写飞书")
     parser.add_argument(
@@ -1052,6 +1195,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    if getattr(args, "test_notify", False):
+        return send_test_notification()
     if getattr(args, "check_token_expiry", False):
         return check_token_expiry()
     try:

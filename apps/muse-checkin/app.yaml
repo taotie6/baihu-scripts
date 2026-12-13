@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "muse-checkin"
 name: "Muse 工作台每日签到"
-version: "1.1.0"
+version: "1.2.0"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-12-13T00:00:00+08:00"
+last_commit: "2026-12-13T18:21:47+08:00"
 template:
   - tag: "MuseCheckin"
   - mise_languages: "python@3.12.11"
@@ -47,6 +47,22 @@ env_schema:
     required: true
     description: "浏览器请求头中的完整 Cookie，或仅填写 __Host-muse_sid 的值。Cookie 过期后需重新获取。"
     placeholder: "__Host-muse_sid=..."
+  - key: "BHPKG_NOTIFY_TOKEN"
+    label: "白虎通知 Token"
+    type: "secret"
+    required: false
+    description: "积分超过 100 或 Token 异常时直推；在白虎“消息推送 → 脚本调用说明”中获取。"
+  - key: "BHPKG_NOTIFY_CHANNEL"
+    label: "白虎通知渠道 ID"
+    type: "string"
+    required: false
+    description: "在白虎“消息推送 → 渠道列表”中获取；必须与通知 Token 同时配置。"
+  - key: "BHPKG_NOTIFY_URL"
+    label: "白虎通知接口地址"
+    type: "string"
+    required: false
+    default: "http://localhost:8052/api/v1/notify/send"
+    description: "通常保持默认；仅当白虎面板服务地址或端口不同时修改。"
 sync_rules:
   defaults:
     timeout: 5

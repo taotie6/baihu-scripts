@@ -298,10 +298,155 @@ class FeishuConfigTest(unittest.TestCase):
                 QIEMAN.FeishuConfig.from_env()
 
 
-class BaihuTaskNotificationTest(unittest.TestCase):
-    def test_script_has_no_direct_baihu_notification_client(self) -> None:
-        self.assertFalse(hasattr(QIEMAN, "notify_baihu"))
-        self.assertFalse(hasattr(QIEMAN, "DEFAULT_BAIHU_NOTIFY_URL"))
+class BaihuPushConfigTest(unittest.TestCase):
+    def test_unconfigured_returns_none(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(QIEMAN.BaihuPushConfig.from_env())
+
+    def test_requires_token_and_channel_together(self) -> None:
+        with patch.dict(
+            os.environ, {"BHPKG_NOTIFY_TOKEN": "test-token"}, clear=True
+        ):
+            with self.assertRaisesRegex(ValueError, "同时配置"):
+                QIEMAN.BaihuPushConfig.from_env()
+
+    def test_uses_default_notify_url(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "BHPKG_NOTIFY_TOKEN": "test-token",
+                "BHPKG_NOTIFY_CHANNEL": "channel-1",
+            },
+            clear=True,
+        ):
+            config = QIEMAN.BaihuPushConfig.from_env()
+        assert config
+        self.assertEqual(config.url, QIEMAN.DEFAULT_BAIHU_NOTIFY_URL)
+
+    def test_joined_notify_token_is_rejected(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "BHPKG_NOTIFY_TOKEN": "old-token&new-token",
+                "BHPKG_NOTIFY_CHANNEL": "channel-1",
+            },
+            clear=True,
+        ):
+            with self.assertRaisesRegex(ValueError, "删除重复项"):
+                QIEMAN.BaihuPushConfig.from_env()
+
+
+class BaihuPushTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = QIEMAN.BaihuPushConfig(
+            "test-token", "channel-1", "http://baihu/api/v1/notify/send"
+        )
+
+    def test_success_posts_expected_payload(self) -> None:
+        response = unittest.mock.MagicMock()
+        response.json.return_value = {"code": 200, "data": {"success": True}}
+        with patch.object(QIEMAN.requests, "post", return_value=response) as post:
+            self.assertTrue(QIEMAN.push_baihu(self.config, "标题", "内容"))
+
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(post.call_args.kwargs["headers"], {"notify-token": "test-token"})
+        self.assertEqual(payload["channel_id"], "channel-1")
+        self.assertEqual(payload["title"], "标题")
+        self.assertEqual(payload["content"], "内容")
+        self.assertEqual(payload["options"], {"format": "markdown"})
+
+    def test_channel_delivery_failure_returns_false(self) -> None:
+        response = unittest.mock.MagicMock()
+        response.json.return_value = {
+            "code": 200,
+            "data": {"success": False, "error": "渠道已禁用"},
+        }
+        with patch.object(QIEMAN.requests, "post", return_value=response):
+            self.assertFalse(QIEMAN.push_baihu(self.config, "标题", "内容"))
+
+    def test_failure_is_reported_without_leaking_token(self) -> None:
+        logs: list[str] = []
+        with patch.object(
+            QIEMAN.requests,
+            "post",
+            side_effect=RuntimeError("request failed with test-token"),
+        ):
+            self.assertFalse(
+                QIEMAN.push_baihu(
+                    self.config, "标题", "内容", log_fn=logs.append
+                )
+            )
+        self.assertIn("白虎直推失败", "\n".join(logs))
+        self.assertNotIn("test-token", "\n".join(logs))
+
+
+class TokenExpiryDirectNotifyTest(unittest.TestCase):
+    def test_normal_marker_does_not_push(self) -> None:
+        with patch.object(QIEMAN, "push_baihu") as push:
+            result = QIEMAN.notify_token_expiry(
+                "NOTIFY_TOKEN_EXPIRY=0 且慢访问令牌剩余 10 天"
+            )
+        self.assertEqual(result, 0)
+        push.assert_not_called()
+
+    def test_expiry_marker_pushes_once(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "BHPKG_NOTIFY_TOKEN": "test-token",
+                "BHPKG_NOTIFY_CHANNEL": "channel-1",
+            },
+            clear=True,
+        ), patch.object(QIEMAN, "push_baihu", return_value=True) as push:
+            result = QIEMAN.notify_token_expiry(
+                "NOTIFY_TOKEN_EXPIRY=1 且慢访问令牌将在 7 天后到期",
+                log_fn=lambda _message: None,
+            )
+        self.assertEqual(result, 0)
+        push.assert_called_once()
+
+    def test_expiry_without_push_config_keeps_filter_fallback(self) -> None:
+        logs: list[str] = []
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            QIEMAN, "push_baihu"
+        ) as push:
+            result = QIEMAN.notify_token_expiry(
+                "NOTIFY_TOKEN_EXPIRY=1 且慢访问令牌今天到期，请立即更新",
+                log_fn=logs.append,
+            )
+        self.assertEqual(result, 0)
+        self.assertIn("未配置白虎直推", "\n".join(logs))
+        push.assert_not_called()
+
+    def test_push_failure_returns_non_zero(self) -> None:
+        with patch.dict(
+            os.environ,
+            {
+                "BHPKG_NOTIFY_TOKEN": "test-token",
+                "BHPKG_NOTIFY_CHANNEL": "channel-1",
+            },
+            clear=True,
+        ), patch.object(QIEMAN, "push_baihu", return_value=False):
+            result = QIEMAN.notify_token_expiry(
+                "NOTIFY_TOKEN_EXPIRY=1 QIEMAN_ACCESS_TOKEN 格式异常",
+                log_fn=lambda _message: None,
+            )
+        self.assertEqual(result, 1)
+
+    def test_test_notify_does_not_require_qieman_token(self) -> None:
+        logs: list[str] = []
+        with patch.dict(
+            os.environ,
+            {
+                "BHPKG_NOTIFY_TOKEN": "test-token",
+                "BHPKG_NOTIFY_CHANNEL": "channel-1",
+            },
+            clear=True,
+        ), patch.object(QIEMAN, "push_baihu", return_value=True) as push:
+            result = QIEMAN.send_test_notification(log_fn=logs.append)
+        self.assertEqual(result, 0)
+        self.assertIn("白虎直推测试：已发送", "\n".join(logs))
+        push.assert_called_once()
 
 
 class FeishuClientErrorTest(unittest.TestCase):

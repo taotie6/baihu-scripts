@@ -110,14 +110,22 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/qieman-group-s
 
 ## 且慢应用的白虎通知与机密变量
 
-`qieman-sync` 和 `qieman-valuation` 使用白虎任务自带的“通知配置”，
-不再需要脚本调用 Token、渠道 ID 或通知 URL。安装后请在对应任务中选择通知渠道，
-开启成功、失败、超时事件和尾部日志。
+`qieman-sync` 的持仓同步主任务和 `qieman-valuation` 使用白虎任务自带的
+“通知配置”；安装后请在对应任务中选择通知渠道，开启成功、失败、超时事件和尾部日志。
+`qieman-sync` 的「且慢 Token 到期提醒」任务改为脚本直推：到期前 7 天、3 天、
+到期当天、已过期或 Token 格式异常时发送，其他日期不发送。需同时配置
+`BHPKG_NOTIFY_TOKEN` 与 `BHPKG_NOTIFY_CHANNEL`，可用
+`python sync_qieman.py --test-notify` 验证通知链路。
 
 `qieman-adjust-alert` 工作日 14:40 运行，日志输出 `NOTIFY_UPDATE=1/0` 标记行，
 在任务通知配置中用日志变量正则提取（如 `NOTIFY_UPDATE=1`）即可实现“当天有
 调仓才通知”；也可配置 `BHPKG_NOTIFY_TOKEN`、`BHPKG_NOTIFY_CHANNEL` 机密变量
 改由脚本直推。
+
+`muse-checkin` 的 Token 检测任务使用脚本直推：积分超过 100、Token 失效或
+检测失败时直接发送通知，积分未超过 100 时不发送。需同时配置
+`BHPKG_NOTIFY_TOKEN` 与 `BHPKG_NOTIFY_CHANNEL`，可用
+`python monitor.py --test-notify` 验证通知链路。
 
 `qieman-group-sync` 每天 21:30 归档且慢小组（`QIEMAN_GROUPS` 可配多个）帖子：
 文件通道默认开启，配置 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`、
