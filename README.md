@@ -20,6 +20,7 @@
 | [banana-travelsim](apps/banana-travelsim/) | Banana Travel SIM/eSIM 多卡流量查询与合并通知；官方新接口需 CAP 验证 | [app.yaml](apps/banana-travelsim/app.yaml) |
 | [iios-checkin](apps/iios-checkin/) | iios.fun 每日签到，支持单账号与多账号 | [app.yaml](apps/iios-checkin/app.yaml) |
 | [ipcheck-pool-checkin](apps/ipcheck-pool-checkin/) | 蹬蹬堂订阅池账号密码登录与每日签到 | [app.yaml](apps/ipcheck-pool-checkin/app.yaml) |
+| [muse-checkin](apps/muse-checkin/) | Muse 工作台每日积分签到，使用浏览器 Cookie 登录 | [app.yaml](apps/muse-checkin/app.yaml) |
 | [qieman-adjust-alert](apps/qieman-adjust-alert/) | 工作日 14:40 检查且慢顾投计划当日调仓，有更新才通知 | [app.yaml](apps/qieman-adjust-alert/app.yaml) |
 | [qieman-group-sync](apps/qieman-group-sync/) | 且慢小组帖子归档：本地 Markdown 与飞书文档双通道 | [app.yaml](apps/qieman-group-sync/app.yaml) |
 | [qieman-sync](apps/qieman-sync/) | 且慢顾投计划数据整理与推送，可选同步飞书 | [app.yaml](apps/qieman-sync/app.yaml) |
@@ -75,6 +76,12 @@ Trae CN 远程 Manifest：
 
 ```text
 https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/trae-cn-checkin/app.yaml
+```
+
+Muse 工作台远程 Manifest：
+
+```text
+https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/muse-checkin/app.yaml
 ```
 
 且慢顾投计划同步远程 Manifest：
