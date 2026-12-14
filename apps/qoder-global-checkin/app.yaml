@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "qoder-global-checkin"
 name: "Qoder 国际版用量与签到"
-version: "1.1.0"
+version: "1.2.0"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-11-17T14:15:00+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "QoderGlobalCheckin"
   - mise_languages: "python@3.12.11"
@@ -77,6 +77,36 @@ env_schema:
     type: "number"
     required: false
     default: 30
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: daily-usage-and-checkin-success
+      task_id: daily-usage-and-checkin
+      slot: default
+      events: [task_success]
+      title_template: Qoder 国际版用量与签到完成
+      content_template: '{{summary}}'
+      enable_log: false
+    - id: daily-usage-and-checkin-failed
+      task_id: daily-usage-and-checkin
+      slot: default
+      events: [task_failed]
+      title_template: Qoder 国际版用量与签到失败
+      content_template: '执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: daily-usage-and-checkin-timeout
+      task_id: daily-usage-and-checkin
+      slot: default
+      events: [task_timeout]
+      title_template: Qoder 国际版用量与签到超时
+      content_template: '任务执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 5

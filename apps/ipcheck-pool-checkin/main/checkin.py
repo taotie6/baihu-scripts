@@ -17,7 +17,7 @@ from typing import Any, Callable
 import requests
 
 
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.1.0"
 BASE_URL = "https://ai01.teleapi.top"
 LOGIN_PATH = "/ipcheck/api/pool/local_login"
 CHECKIN_PATH = "/ipcheck/api/pool/checkin"
@@ -409,6 +409,7 @@ def main() -> int:
     results = [checkin_account(account) for account in accounts]
     success_count = sum(results)
     log(f"[蹬蹬堂订阅池] 执行完成：成功 {success_count}/{len(results)}")
+    print(f"[BHP_VAR] summary=成功 {success_count}/{len(results)} 个账号", flush=True)
     return 0 if all(results) else 1
 
 

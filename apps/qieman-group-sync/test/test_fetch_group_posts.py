@@ -620,6 +620,7 @@ class MainFlowTest(unittest.TestCase):
                 code, output = self.run_main("--posts-dir", base)
             self.assertEqual(code, 0)
             self.assertIn("NOTIFY_POSTS=1 新帖 2 篇", output)
+            self.assertIn("[BHP_VAR] summary=新帖 2 篇", output)
             self.assertEqual(len(os.listdir(group_dir)), 2)
 
             with patch.dict(os.environ, {}, clear=True), \
@@ -627,6 +628,7 @@ class MainFlowTest(unittest.TestCase):
                 code, output = self.run_main("--posts-dir", base)
             self.assertEqual(code, 0)
             self.assertIn("NOTIFY_POSTS=0 今日无新帖", output)
+            self.assertIn("[BHP_VAR] summary=今日无新帖", output)
             self.assertIn("文件：新增 0、失败 0", output)
 
     def test_feishu_backfills_post_missing_only_in_feishu(self) -> None:

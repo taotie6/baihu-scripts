@@ -47,9 +47,6 @@
 | --- | --- | --- |
 | `QIEMAN_PLANS` | 普通 | 计划代码和显示名称 |
 | `QIEMAN_TIMEZONE` | 普通 | IANA 时区 |
-| `BHPKG_NOTIFY_TOKEN` | 机密 | 白虎通知接口 Token |
-| `BHPKG_NOTIFY_CHANNEL` | 普通 | 通知渠道 ID，不是凭据 |
-| `BHPKG_NOTIFY_URL` | 普通 | 本地通知接口地址 |
 
 ### qieman-group-sync
 

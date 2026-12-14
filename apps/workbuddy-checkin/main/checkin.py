@@ -7,7 +7,6 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import inspect
 import json
 import os
 import struct
@@ -292,22 +291,6 @@ def checkin_api(name: str, session: dict[str, Any]) -> bool:
     return False
 
 
-def _notify(success_count: int, total: int) -> None:
-    """白虎运行时存在通知模块时发送汇总；本地运行时静默跳过。"""
-    try:
-        import baihu  # type: ignore[import-not-found]
-
-        notify = getattr(baihu, "notify", None)
-        if callable(notify):
-            result = notify("WorkBuddy 每日积分", f"成功 {success_count}/{total} 个账号")
-            if inspect.isawaitable(result):
-                import asyncio
-
-                asyncio.run(result)
-    except Exception as error:  # 通知失败不能覆盖签到结果。
-        log(f"WARN: 白虎通知发送失败：{error}")
-
-
 def main() -> int:
     log("=" * 50)
     log("[WorkBuddy] 开始每日积分领取")
@@ -320,7 +303,7 @@ def main() -> int:
     results = [checkin_api(name, session) for name, session in accounts]
     success_count = sum(results)
     log(f"[WorkBuddy] 执行完成：成功 {success_count}/{len(results)}")
-    _notify(success_count, len(results))
+    print(f"[BHP_VAR] summary=成功 {success_count}/{len(results)} 个账号", flush=True)
     return 0 if all(results) else 1
 
 

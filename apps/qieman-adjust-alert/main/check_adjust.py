@@ -3,9 +3,8 @@
 """且慢顾投调仓提醒（白虎面板版）。
 
 工作日 14:40 检查且慢公开接口的“最新调仓”，当日有调仓批次时输出
-NOTIFY_UPDATE=1 标记日志，由白虎任务通知结合日志变量正则提取实现
-“有更新才通知”。可选配置 BHPKG_* 机密变量，改由脚本直接调用白虎
-通知接口推送。
+NOTIFY_UPDATE=1 标记日志，由白虎 Manifest 声明式通知规则实现
+“有更新才通知”。
 """
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ DEFAULT_PLANS = OrderedDict(
     )
 )
 ORDER_CODE_MAP = {"022": "买入", "024": "卖出"}
-DEFAULT_BAIHU_NOTIFY_URL = "http://localhost:8052/api/v1/notify/send"
 MARKER_SUMMARY_LIMIT = 120
 
 
@@ -109,21 +107,6 @@ def format_time(value: Any) -> str:
     if not timestamp:
         return ""
     return datetime.fromtimestamp(timestamp / 1000, tz=_timezone()).strftime("%H:%M")
-
-
-def _env_value(name: str, default: str = "") -> str:
-    return os.environ.get(name, default).strip()
-
-
-def _single_env_value(name: str, default: str = "") -> str:
-    """读取单个凭证；同名记录被拼接时拒绝猜测。"""
-    value = _env_value(name, default)
-    if "&" in value:
-        raise ValueError(
-            f"{name} 检测到白虎同名变量拼接符 '&'。"
-            "请在“变量机密”页面删除重复项，只保留一条有效记录。"
-        )
-    return value
 
 
 class QiemanClient:
@@ -347,60 +330,6 @@ def render_marker(
     return f"NOTIFY_UPDATE=1 {compact_summary(adjustments, now_ms=now_ms)}"
 
 
-def _truncate(content: str, limit: int = 3500) -> str:
-    if len(content) > limit:
-        content = content[: max(1, limit - 8)].rstrip() + "\n…内容已截断"
-    return content
-
-
-class BaihuPushConfig:
-    """可选的白虎脚本直推配置；未配置或仅部分配置时返回 None。"""
-
-    def __init__(self, token: str, channel: str, url: str) -> None:
-        self.token = token
-        self.channel = channel
-        self.url = url
-
-    @classmethod
-    def from_env(cls) -> "BaihuPushConfig | None":
-        token = _single_env_value("BHPKG_NOTIFY_TOKEN")
-        channel = _single_env_value("BHPKG_NOTIFY_CHANNEL")
-        if not token and not channel:
-            return None
-        if not token or not channel:
-            log(
-                "WARN: 白虎直推需要同时配置 BHPKG_NOTIFY_TOKEN 与 "
-                "BHPKG_NOTIFY_CHANNEL，当前不完整，已跳过直推"
-            )
-            return None
-        url = _env_value("BHPKG_NOTIFY_URL", DEFAULT_BAIHU_NOTIFY_URL)
-        return cls(token, channel, url)
-
-
-def push_baihu(config: BaihuPushConfig, title: str, content: str) -> bool:
-    """通过白虎脚本调用接口推送一条 markdown 通知；失败只告警不中断。"""
-    try:
-        response = requests.post(
-            config.url,
-            headers={"notify-token": config.token},
-            json={
-                "channel_id": config.channel,
-                "title": title,
-                "content": _truncate(content),
-                "options": {"format": "markdown"},
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        data = response.json()
-        if data.get("code") != 200:
-            raise RuntimeError(data.get("msg") or f"返回代码 {data.get('code')}")
-        return True
-    except Exception as exc:
-        log(f"WARN: 白虎直推发送失败：{exc}", error=True)
-        return False
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="检查且慢顾投计划当日是否有调仓更新")
     parser.add_argument(
@@ -467,15 +396,13 @@ def main() -> int:
 
     alert = render_alert(adjustments, target_date)
     log("\n" + alert)
-    log(render_marker(adjustments))
+    print(render_marker(adjustments), flush=True)
+    print(
+        f"[BHP_VAR] summary={compact_summary(adjustments) if adjustments else '今日无调仓更新'}",
+        flush=True,
+    )
     if args.json:
         print(json.dumps(adjustments, ensure_ascii=False, indent=2))
-
-    if adjustments:
-        push_config = BaihuPushConfig.from_env()
-        if push_config is not None:
-            sent = push_baihu(push_config, f"且慢调仓提醒 {target_date}", alert)
-            log("白虎直推：已发送" if sent else "白虎直推：发送失败，详见上方告警")
 
     if failures:
         log("执行存在失败：" + "；".join(failures), error=True)

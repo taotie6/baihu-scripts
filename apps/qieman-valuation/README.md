@@ -23,9 +23,10 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/qieman-valuati
 
 ## 白虎通知配置
 
-脚本不再调用白虎通知 HTTP API，也不需要 `BHPKG_NOTIFY_*`。打开白虎生成的
-“且慢每日估值”任务，在“通知配置”中选择渠道，开启成功、失败、超时通知，
-并开启携带尾部日志。这样通知会包含估值与飞书同步摘要。
+应用通过 Manifest 声明通知规则。安装或更新时，请在应用配置页为必填的
+`default` 槽位选择通知渠道。成功通知正文使用 `{{summary}}`，包含估值与飞书
+同步摘要；失败和超时通知会附带尾部任务日志。脚本不再调用白虎通知 HTTP API，
+也不需要额外的通知 Token 或渠道变量。
 
 ## 可选飞书同步
 

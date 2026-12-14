@@ -846,6 +846,10 @@ def main() -> int:
         feishu_status,
     )
     log("\n" + summary)
+    print(
+        "[BHP_JSON] " + json.dumps({"summary": summary}, ensure_ascii=False),
+        flush=True,
+    )
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return 1 if failed else 0

@@ -5,7 +5,7 @@
 - 单账号与多账号签到
 - WASM 请求签名和响应解密
 - 每个账号独立 Token、Cookie、User-Agent
-- 白虎原生通知与任务失败状态
+- Manifest 声明式通知与任务失败状态
 
 ## 安装
 
@@ -75,6 +75,12 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/iios-checkin/a
 4. 将它们只保存到白虎的变量机密中。
 
 `x-signature` 与 `x-timestamp` 无需填写，脚本会在执行时生成。
+
+## 通知
+
+应用通过 Manifest 声明通知规则。安装或更新时，请在应用配置页为必填的
+`default` 槽位选择通知渠道；成功通知的标题和正文分别使用 `iios_title`、
+`iios_message`，失败和超时通知会附带尾部任务日志。
 
 ## 文件
 

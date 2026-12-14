@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "qieman-valuation"
 name: "且慢每日估值"
-version: "1.1.1"
+version: "1.2.0"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-11-17T14:45:59+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "QiemanValuation"
   - mise_languages: "python@3.12.11"
-description: "抓取且慢指数估值与债券收益，可选同步飞书多维表格，执行结果由白虎任务通知推送。"
+description: "抓取且慢指数估值与债券收益，可选同步飞书多维表格，执行结果由 Manifest 声明式通知推送。"
 homepage: "https://qieman.com/idx-eval"
 build_opts:
   force_setup: false
@@ -77,6 +77,37 @@ env_schema:
         value: "bitable"
       - label: "知识库 Wiki 节点 Token"
         value: "wiki"
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: sync-qieman-valuation-success
+      task_id: sync-qieman-valuation
+      slot: default
+      events: [task_success]
+      title_template: 且慢每日估值同步完成
+      content_template: |-
+        {{summary}}
+      enable_log: false
+    - id: sync-qieman-valuation-failed
+      task_id: sync-qieman-valuation
+      slot: default
+      events: [task_failed]
+      title_template: 且慢每日估值同步失败
+      content_template: '估值同步执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: sync-qieman-valuation-timeout
+      task_id: sync-qieman-valuation
+      slot: default
+      events: [task_timeout]
+      title_template: 且慢每日估值同步超时
+      content_template: '估值同步执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 10
@@ -95,7 +126,7 @@ sync_rules:
 scenarios:
   - id: "notify-only"
     name: "数据整理"
-    description: "工作日 20:45 获取并整理估值数据；请在白虎任务通知配置中绑定渠道。"
+    description: "工作日 20:45 获取并整理估值数据；安装或更新时在 Manifest 通知槽位绑定渠道。"
     default: true
     task_presets:
       sync-qieman-valuation:
@@ -103,7 +134,7 @@ scenarios:
         cron: "0 45 20 * * 1-5"
   - id: "notify-and-feishu"
     name: "飞书同步"
-    description: "配置全部 FEISHU_* 机密变量后同步每日指数估值和债券收益；通知由白虎任务通知配置统一处理。"
+    description: "配置全部 FEISHU_* 机密变量后同步每日指数估值和债券收益；通知由 Manifest 声明式规则统一处理。"
     task_presets:
       sync-qieman-valuation:
         enabled: true

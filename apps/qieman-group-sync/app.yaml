@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "qieman-group-sync"
 name: "且慢小组帖子归档"
-version: "1.5.1"
+version: "1.6.0"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-11-17T14:45:59+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "QiemanGroupSync"
   - mise_languages: "python@3.12.11"
-description: "每天 21:30 归档且慢小组（QIEMAN_GROUPS 可配多个）帖子与评论：本地 Markdown 与飞书文档双通道，支持并发抓取，有新帖才通知。"
+description: "每天 21:30 归档且慢小组（QIEMAN_GROUPS 可配多个）帖子与评论：本地 Markdown 与飞书文档双通道，支持并发抓取；Manifest 条件规则在新帖归档时通知。"
 homepage: "https://qieman.com/content/group-detail/43"
 build_opts:
   force_setup: false
@@ -111,6 +111,39 @@ env_schema:
     type: "secret"
     required: false
     description: "可选；当前小组接口无需登录，仅当且慢收紧访问策略时配置。"
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: new-posts-archived
+      task_id: sync-group-posts
+      slot: default
+      events: [task_success]
+      send_when:
+        field: log
+        regex: '(?m)^NOTIFY_POSTS=1(\s|$)'
+      title_template: 且慢小组有新帖
+      content_template: '{{summary}}'
+      enable_log: false
+    - id: sync-group-posts-failed
+      task_id: sync-group-posts
+      slot: default
+      events: [task_failed]
+      title_template: 且慢小组归档失败
+      content_template: '小组帖子归档执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: sync-group-posts-timeout
+      task_id: sync-group-posts
+      slot: default
+      events: [task_timeout]
+      title_template: 且慢小组归档超时
+      content_template: '小组帖子归档执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 30
@@ -129,7 +162,7 @@ sync_rules:
 scenarios:
   - id: "file-only"
     name: "文件归档"
-    description: "每天 21:30 归档到本地 Markdown，无需任何变量；通知用 NOTIFY_POSTS=1 正则门控。"
+    description: "每天 21:30 归档到本地 Markdown，无需任何变量；有新帖时由 Manifest 条件规则通知。"
     default: true
     task_presets:
       sync-group-posts:

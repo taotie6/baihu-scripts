@@ -5,12 +5,10 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import base64
 import ctypes
 import ctypes.wintypes as wintypes
 import hashlib
-import inspect
 import json
 import os
 import sys
@@ -402,19 +400,6 @@ def run_account(auth: dict[str, Any], args: argparse.Namespace) -> int:
     return show_usage(session, auth, args)
 
 
-def _notify(success_count: int, total: int) -> None:
-    try:
-        import baihu  # type: ignore[import-not-found]
-
-        notify = getattr(baihu, "notify", None)
-        if callable(notify):
-            result = notify("Qoder CN 用量与签到", f"成功 {success_count}/{total} 个账号")
-            if inspect.isawaitable(result):
-                asyncio.run(result)
-    except Exception as exc:  # 通知失败不能覆盖任务结果。
-        log(f"WARN: 白虎通知发送失败：{exc}")
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="读取 Qoder CN 用量并领取活动权益")
     choices = ["usage", "claim", "export-auth", *ENDPOINTS]
@@ -460,7 +445,7 @@ def main() -> int:
             results.append(False)
     success_count = sum(results)
     log(f"[Qoder CN] 执行完成：成功 {success_count}/{len(results)}")
-    _notify(success_count, len(results))
+    print(f"[BHP_VAR] summary=成功 {success_count}/{len(results)} 个账号", flush=True)
     return 0 if all(results) else 1
 
 

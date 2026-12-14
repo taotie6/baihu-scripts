@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "iios-checkin"
 name: "iios.fun 每日签到"
-version: "1.0.3"
+version: "1.1.0"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-11-05T00:00:00+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "IiosCheckin"
   - mise_languages: "node@23.11.1"
-description: "iios.fun 每日签到白虎应用，支持单账号、多账号、WASM 签名与白虎原生通知。"
+description: "iios.fun 每日签到白虎应用，支持单账号、多账号、WASM 签名与 Manifest 声明式通知。"
 homepage: "https://www.iios.fun"
 build_opts:
   force_setup: false
@@ -60,6 +60,37 @@ env_schema:
     required: false
     description: "JSON 数组；每项支持 token、cookie、userAgent/ua、label。配置后优先于单账号。"
     placeholder: '[{"label":"账号1","token":"xxx","cookie":"","userAgent":"Mozilla/5.0 ..."}]'
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: daily-checkin-success
+      task_id: daily-checkin
+      slot: default
+      events: [task_success]
+      title_template: '{{iios_title}}'
+      content_template: |-
+        {{iios_message}}
+      enable_log: false
+    - id: daily-checkin-failed
+      task_id: daily-checkin
+      slot: default
+      events: [task_failed]
+      title_template: iios.fun 签到失败
+      content_template: '签到执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: daily-checkin-timeout
+      task_id: daily-checkin
+      slot: default
+      events: [task_timeout]
+      title_template: iios.fun 签到超时
+      content_template: '签到任务执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 5

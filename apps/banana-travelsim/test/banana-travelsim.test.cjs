@@ -181,34 +181,41 @@ test('buildReport combines successful cards and failures', () => {
   assert.match(report.body, /第 3 项缺少 iccid/);
 });
 
-test('run sends one merged notification and returns a failing status on partial failure', async () => {
-  const notifications = [];
-  const result = await run({
-    rawConfig: JSON.stringify([
-      { name: '主卡', iccid: '89860012345678901234', simType: 'eSIM' },
-      { name: '备用卡', iccid: '89860012345678901235', simType: 'SIM' },
-    ]),
-    fetchImpl: async (_url, options) => {
-      const body = JSON.parse(options.body);
-      if (body.iccid.endsWith('1235')) {
-        return { status: 500, async text() { return 'server error'; } };
-      }
-      return {
-        status: 200,
-        async text() {
-          return JSON.stringify({ orders: [{ displayName: '亚洲套餐', remainingMb: 1024 }] });
-        },
-      };
-    },
-    notifyImpl: async (title, message) => {
-      notifications.push({ title, message });
-    },
-  });
+test('run emits one merged notification JSON and returns a failing status', async () => {
+  const logs = [];
+  const originalLog = console.log;
+  console.log = (...args) => logs.push(args.join(' '));
+
+  let result;
+  try {
+    result = await run({
+      rawConfig: JSON.stringify([
+        { name: '主卡', iccid: '89860012345678901234', simType: 'eSIM' },
+        { name: '备用卡', iccid: '89860012345678901235', simType: 'SIM' },
+      ]),
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        if (body.iccid.endsWith('1235')) {
+          return { status: 500, async text() { return 'server error'; } };
+        }
+        return {
+          status: 200,
+          async text() {
+            return JSON.stringify({ orders: [{ displayName: '亚洲套餐', remainingMb: 1024 }] });
+          },
+        };
+      },
+    });
+  } finally {
+    console.log = originalLog;
+  }
 
   assert.equal(result.exitCode, 1);
   assert.equal(result.report.summary, '成功 1 张，失败 1 项');
-  assert.equal(notifications.length, 1);
-  assert.equal(notifications[0].title, 'Banana Travel SIM 流量');
-  assert.match(notifications[0].message, /主卡/);
-  assert.match(notifications[0].message, /HTTP 500/);
+  const notificationLines = logs.filter(line => line.startsWith('[BHP_JSON] '));
+  assert.equal(notificationLines.length, 1);
+  const notification = JSON.parse(notificationLines[0].slice('[BHP_JSON] '.length));
+  assert.equal(notification.banana_summary, '成功 1 张，失败 1 项');
+  assert.match(notification.banana_report, /主卡/);
+  assert.match(notification.banana_report, /HTTP 500/);
 });

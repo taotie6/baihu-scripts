@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "qieman-adjust-alert"
 name: "且慢顾投调仓提醒"
-version: "1.1.1"
+version: "1.2.0"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-11-17T14:45:59+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "QiemanAdjustAlert"
   - mise_languages: "python@3.12.11"
-description: "工作日 14:40 检查且慢顾投计划当日是否有调仓更新，通过 NOTIFY_UPDATE 标记日志配合白虎通知实现有更新才提醒，可选脚本直推。"
+description: "工作日 14:40 检查且慢顾投计划当日是否有调仓更新；Manifest 规则读取 NOTIFY_UPDATE 标记日志，有更新才发送提醒。"
 homepage: "https://qieman.com/longwin/compositions/LONG_WIN"
 build_opts:
   force_setup: false
@@ -51,22 +51,39 @@ env_schema:
     required: false
     default: "Asia/Shanghai"
     description: "IANA 时区名称，例如 Asia/Shanghai；用于判断调仓所属交易日。"
-  - key: "BHPKG_NOTIFY_TOKEN"
-    label: "白虎脚本调用 Token"
-    type: "secret"
-    required: false
-    description: "可选直推模式；在白虎“消息推送 → 脚本调用说明”中获取，与渠道 ID 同时配置。"
-  - key: "BHPKG_NOTIFY_CHANNEL"
-    label: "白虎通知渠道 ID"
-    type: "string"
-    required: false
-    description: "可选直推模式；在白虎“消息推送 → 渠道列表”中获取。"
-  - key: "BHPKG_NOTIFY_URL"
-    label: "白虎通知接口地址"
-    type: "string"
-    required: false
-    default: "http://localhost:8052/api/v1/notify/send"
-    description: "直推模式接口地址，通常保持默认；白虎服务地址不同才需要修改。"
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: adjustment-updated
+      task_id: check-adjust
+      slot: default
+      events: [task_success]
+      send_when:
+        field: log
+        regex: '(?m)^NOTIFY_UPDATE=1(\s|$)'
+      title_template: 且慢调仓提醒
+      content_template: '{{summary}}'
+      enable_log: false
+    - id: check-adjust-failed
+      task_id: check-adjust
+      slot: default
+      events: [task_failed]
+      title_template: 且慢调仓检查失败
+      content_template: '调仓检查执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: check-adjust-timeout
+      task_id: check-adjust
+      slot: default
+      events: [task_timeout]
+      title_template: 且慢调仓检查超时
+      content_template: '调仓检查执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 10
@@ -85,7 +102,7 @@ sync_rules:
 scenarios:
   - id: "notify-only"
     name: "调仓提醒"
-    description: "工作日 14:40 检查当日调仓；推荐用任务通知配置 + 日志变量正则提取实现有更新才通知。"
+    description: "工作日 14:40 检查当日调仓；仅有调仓更新时按 Manifest 条件规则通知。"
     default: true
     task_presets:
       check-adjust:

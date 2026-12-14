@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "workbuddy-checkin"
 name: "WorkBuddy 每日积分"
-version: "1.1.0"
+version: "1.2.0"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-10-20T00:00:00+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "WorkBuddyCheckin"
   - mise_languages: "python@3.12.11"
@@ -51,6 +51,36 @@ env_schema:
     type: "string"
     required: false
     description: "可选；白虎主机中包含 *.info 文件的已挂载目录。通常直接使用上方机密变量即可。"
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: daily-checkin-success
+      task_id: daily-checkin
+      slot: default
+      events: [task_success]
+      title_template: WorkBuddy 每日积分领取完成
+      content_template: '{{summary}}'
+      enable_log: false
+    - id: daily-checkin-failed
+      task_id: daily-checkin
+      slot: default
+      events: [task_failed]
+      title_template: WorkBuddy 每日积分领取失败
+      content_template: '执行失败，请查看任务日志。'
+      enable_log: true
+      log_limit: 1200
+    - id: daily-checkin-timeout
+      task_id: daily-checkin
+      slot: default
+      events: [task_timeout]
+      title_template: WorkBuddy 每日积分领取超时
+      content_template: '任务执行超时，请检查网络或接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 5

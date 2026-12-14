@@ -41,7 +41,6 @@ function tokenFingerprint(token) {
 const state = readState();
 const configuredToken = envValue('iios_token');
 const configuredFingerprint = tokenFingerprint(configuredToken);
-const pendingNotifications = [];
 const pendingSecretWrites = [];
 const queuedSecretWrites = new Map();
 
@@ -158,15 +157,11 @@ try {
 globalThis.$notify = function notify(title, subTitle, message) {
   const body = [subTitle, message].filter(Boolean).join('\n\n');
   console.log(`\n[通知] ${title}\n${body}`);
+  console.log('[BHP_JSON] ' + JSON.stringify({
+    iios_title: String(title || 'iios.fun'),
+    iios_message: body || '任务完成',
+  }));
   if (/执行失败|缺少登录信息|失败[1-9]\d*/.test(`${subTitle} ${message}`)) process.exitCode = 1;
-  if (baihu && typeof baihu.notify === 'function') {
-    try {
-      const result = baihu.notify(String(title || 'iios.fun'), body || '任务完成');
-      if (result && typeof result.then === 'function') pendingNotifications.push(result);
-    } catch (error) {
-      console.error(`[iios] 白虎通知失败: ${error.message}`);
-    }
-  }
 };
 
 globalThis.$done = function done(value) {
@@ -174,10 +169,7 @@ globalThis.$done = function done(value) {
 };
 
 process.on('beforeExit', async () => {
-  const batch = [
-    ...pendingNotifications.splice(0),
-    ...pendingSecretWrites.splice(0)
-  ];
+  const batch = pendingSecretWrites.splice(0);
   if (!batch.length) return;
   await Promise.allSettled(batch);
 });

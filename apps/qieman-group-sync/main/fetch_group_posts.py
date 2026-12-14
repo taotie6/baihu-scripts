@@ -1336,7 +1336,9 @@ def main() -> int:
     if counts["group_fail"]:
         summary_parts.append(f"小组失败 {counts['group_fail']} 个")
     log("本次结果：" + "；".join(summary_parts))
-    log(render_marker(archived, multi_group=len(groups) > 1))
+    marker = render_marker(archived, multi_group=len(groups) > 1)
+    print(marker, flush=True)
+    print(f"[BHP_VAR] summary={marker.split(' ', 1)[1]}", flush=True)
 
     if counts["group_fail"] == len(groups):
         log("ERROR: 所有小组的帖子列表均获取失败", error=True)

@@ -67,6 +67,12 @@ python main/checkin.py export-auth
 脚本仍保留命令行模式：`usage`、`claim`、`credits-summary`、`seat-activity`、
 `credits-heatmap`、`campaigns`、`plan`、`quota` 和 `export-auth`。
 
+## 通知
+
+应用通过 Manifest 声明通知规则。安装或更新时，请在应用配置页为必填的
+`default` 槽位选择通知渠道；成功通知正文使用 `{{summary}}`，失败和超时通知
+会附带尾部任务日志。
+
 ## 安全说明
 
 - 不会在控制台或 `checkin.log` 中打印 Token。

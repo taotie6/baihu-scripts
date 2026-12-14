@@ -6,7 +6,7 @@
 - WorkBuddy 5.6.0+ 的 `$wbEncrypted` AES-256-GCM 字段解密
 - 白虎机密变量导入，运行时不打印 Token
 - 已挂载 `*.info` 登录态目录
-- 白虎任务失败状态及可用时的原生通知
+- 白虎任务失败状态及 Manifest 声明式通知
 
 ## 安装
 
@@ -57,6 +57,12 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/workbuddy-chec
 如果白虎运行环境已经挂载了登录态目录，也可以填写普通变量
 `WORKBUDDY_AUTH_DIR`；脚本会读取其中所有 `*.info` 文件。变量和目录可以同时使用，
 重复 Token 会自动去重。
+
+## 通知
+
+应用通过 Manifest 声明通知规则。安装或更新时，请在应用配置页为必填的
+`default` 槽位选择通知渠道；成功通知正文使用 `{{summary}}`，失败和超时通知
+会附带尾部任务日志。
 
 ## 安全说明
 

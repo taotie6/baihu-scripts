@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "banana-travelsim"
 name: "Banana Travel SIM 流量查询"
-version: "1.0.1"
+version: "1.1.0"
 author: "taotie6"
 category: "生活工具"
-last_commit: "2026-12-05T16:00:00+08:00"
+last_commit: "2026-12-14T18:46:49+08:00"
 template:
   - tag: "BananaTravelSim"
   - mise_languages: "node@23.11.1"
-description: "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单并合并通知；官方新接口需 CAP 验证，旧接口恢复前可能返回 502。"
+description: "查询多张 Banana Travel SIM/eSIM 的剩余流量与订单，并通过白虎 Manifest 声明式通知发送汇总；官方新接口需 CAP 验证，旧接口恢复前可能返回 502。"
 homepage: "https://www.bananatravelsim.com/zh-Hant/pages/simcheck"
 build_opts:
   force_setup: false
@@ -43,6 +43,42 @@ env_schema:
     required: true
     description: "JSON 数组；每项包含 name（可选）、iccid、simType（SIM 或 eSIM）。ICCID 属于个人设备标识，必须保存在机密变量。"
     placeholder: '[{"name":"主卡","iccid":"8986...","simType":"eSIM"}]'
+notifications:
+  schema_version: 1
+  slots:
+    - id: default
+      label: 默认通知渠道
+      required: true
+  rules:
+    - id: query-traffic-success
+      task_id: query-traffic
+      slot: default
+      events: [task_success]
+      title_template: Banana 流量查询完成
+      content_template: |-
+        {{banana_summary}}
+
+        {{banana_report}}
+      enable_log: false
+    - id: query-traffic-failed
+      task_id: query-traffic
+      slot: default
+      events: [task_failed]
+      title_template: Banana 流量查询失败
+      content_template: |-
+        {{banana_summary}}
+
+        {{banana_report}}
+      enable_log: true
+      log_limit: 1200
+    - id: query-traffic-timeout
+      task_id: query-traffic
+      slot: default
+      events: [task_timeout]
+      title_template: Banana 流量查询超时
+      content_template: '查询超时，请检查网络或 Banana 接口状态。'
+      enable_log: true
+      log_limit: 600
 sync_rules:
   defaults:
     timeout: 5

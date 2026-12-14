@@ -7,7 +7,7 @@ SOLO CN 每日签到，支持：
 - 单账号与多账号登录态
 - iCube 加密登录态解密，运行时不打印 Token
 - 已挂载 `storage.json` 或客户端数据目录
-- 自动读取设备 ID、白虎任务失败状态及可用时的原生通知
+- 自动读取设备 ID、白虎任务失败状态及 Manifest 声明式通知
 
 ## 安装
 
@@ -63,6 +63,12 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/trae-cn-checki
 如果白虎运行环境已经挂载客户端数据，可以将单个 `storage.json`、客户端目录，
 或由多个路径组成的 JSON 数组填入 `TRAE_CN_STORAGE_PATHS`。此时脚本会同时尝试
 自动读取登录态和设备 ID。
+
+## 通知
+
+应用通过 Manifest 声明通知规则。安装或更新时，请在应用配置页为必填的
+`default` 槽位选择通知渠道；成功通知正文使用 `{{summary}}`，失败和超时通知
+会附带尾部任务日志。
 
 ## 安全说明
 

@@ -108,31 +108,35 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/qieman-adjust-
 https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/qieman-group-sync/app.yaml
 ```
 
-## 且慢应用的白虎通知与机密变量
+## 声明式通知与且慢机密变量
 
-`qieman-sync` 的持仓同步主任务和 `qieman-valuation` 使用白虎任务自带的
-“通知配置”；安装后请在对应任务中选择通知渠道，开启成功、失败、超时事件和尾部日志。
-`qieman-sync` 的「且慢 Token 到期提醒」任务改为脚本直推：到期前 7 天、3 天、
-到期当天、已过期或 Token 格式异常时发送，其他日期不发送。需同时配置
-`BHPKG_NOTIFY_TOKEN` 与 `BHPKG_NOTIFY_CHANNEL`，可用
-`python sync_qieman.py --test-notify` 验证通知链路。
+仓库内的 `banana-travelsim`、`iios-checkin`、`ipcheck-pool-checkin`、
+`muse-checkin`、`qieman-adjust-alert`、`qieman-group-sync`、`qieman-sync`、
+`qieman-valuation`、`qoder-cn-checkin`、`qoder-global-checkin`、
+`trae-cn-checkin` 和 `workbuddy-checkin` 均使用白虎 `1.8.0` 的 Manifest
+声明式通知。安装或更新应用时，请在应用配置页为必填的 `default` 通知槽位
+选择渠道；脚本不再读取通知 Token、渠道或接口地址变量，也不再自行调用通知
+HTTP API。
+成功通知正文由脚本的 `[BHP_VAR]` / `[BHP_JSON]` 输出经 Manifest 模板渲染，
+失败和超时规则一般会附带尾部任务日志。
 
-`qieman-adjust-alert` 工作日 14:40 运行，日志输出 `NOTIFY_UPDATE=1/0` 标记行，
-在任务通知配置中用日志变量正则提取（如 `NOTIFY_UPDATE=1`）即可实现“当天有
-调仓才通知”；也可配置 `BHPKG_NOTIFY_TOKEN`、`BHPKG_NOTIFY_CHANNEL` 机密变量
-改由脚本直推。
-
-`muse-checkin` 的 Token 检测任务使用脚本直推：积分超过 100、Token 失效或
-检测失败时直接发送通知，积分未超过 100 时不发送。需同时配置
-`BHPKG_NOTIFY_TOKEN` 与 `BHPKG_NOTIFY_CHANNEL`，可用
-`python monitor.py --test-notify` 验证通知链路。
+- `qieman-sync` 的持仓同步主任务成功时发送 `{{summary}}`；独立的「且慢
+  Token 到期提醒」任务仅在 `NOTIFY_TOKEN_EXPIRY=1` 时发送 `{{token_expiry}}`。
+- `qieman-adjust-alert` 工作日 14:40 运行，仅当日志匹配 `NOTIFY_UPDATE=1`
+  时发送 `{{summary}}`，即当天有调仓才提醒。
+- `muse-checkin` 的 Token 检测任务仅在日志匹配 `NOTIFY_MUSE=1` 时发送
+  `{{muse_message}}`；积分未超过 100 时输出 `NOTIFY_MUSE=0`，不发送成功提醒。
+- `qieman-group-sync` 仅在日志匹配 `NOTIFY_POSTS=1` 时发送 `{{summary}}`，
+  新帖归档提醒和失败、超时告警均由 Manifest 规则处理。
+- `qieman-valuation` 的估值摘要、飞书同步摘要以及失败、超时告警统一由
+  Manifest 规则发送，无需额外脚本通知变量。
 
 `qieman-group-sync` 每天 21:30 归档且慢小组（`QIEMAN_GROUPS` 可配多个）帖子：
 文件通道默认开启，配置 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`、
 `FEISHU_TABLE_TOKEN` 后按
 “投资文章/且慢小组/{小组名}/{博主名}/{日期时间}-{标题}”同步归档为飞书
-知识库文档，双通道可同时开启；日志输出 `NOTIFY_POSTS=1/0` 标记行供通知
-正则门控。`FEISHU_TABLE_TOKEN` 与 qieman-sync 同名，可直接复用其值：
+知识库文档，双通道可同时开启。`FEISHU_TABLE_TOKEN` 与 qieman-sync 同名，
+可直接复用其值：
 解析顺序为 wiki 节点 token → 知识库空间 ID → 自动选择机器人唯一可见的
 知识库空间（多个可见空间时报错并列出）。
 

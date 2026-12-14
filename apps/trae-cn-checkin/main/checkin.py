@@ -4,11 +4,9 @@
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import binascii
 import hashlib
-import inspect
 import json
 import os
 import re
@@ -338,20 +336,6 @@ def checkin_api(name: str, auth: dict[str, Any], device_id: str) -> bool:
     return False
 
 
-def _notify(success_count: int, total: int) -> None:
-    """白虎运行时存在通知模块时发送汇总；本地运行时静默跳过。"""
-    try:
-        import baihu  # type: ignore[import-not-found]
-
-        notify = getattr(baihu, "notify", None)
-        if callable(notify):
-            result = notify("Trae CN 每日签到", f"成功 {success_count}/{total} 个账号")
-            if inspect.isawaitable(result):
-                asyncio.run(result)
-    except Exception as error:  # 通知失败不能覆盖签到结果。
-        log(f"WARN: 白虎通知发送失败：{error}")
-
-
 def main() -> int:
     log("=" * 50)
     log("[Trae CN] 开始每日签到")
@@ -367,7 +351,7 @@ def main() -> int:
     results = [checkin_api(name, auth, device_id) for name, auth in accounts]
     success_count = sum(results)
     log(f"[Trae CN] 执行完成：成功 {success_count}/{len(results)}")
-    _notify(success_count, len(results))
+    print(f"[BHP_VAR] summary=成功 {success_count}/{len(results)} 个账号", flush=True)
     return 0 if all(results) else 1
 
 

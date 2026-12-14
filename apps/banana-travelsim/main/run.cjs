@@ -5,7 +5,7 @@
  * Banana Travel SIM 流量查询（白虎面板版）。
  *
  * 原 Quantumult X 脚本通过 BoxJS 保存 SIM 卡配置。白虎版改为读取
- * BANANA_TRAVELSIM_CARDS 机密变量，并使用白虎原生通知发送汇总结果。
+ * BANANA_TRAVELSIM_CARDS 机密变量，并输出 Manifest 声明式通知变量。
  */
 
 const API_URL = 'https://simcheck.bananatravelsim.com/api/storefront/sim-check';
@@ -286,31 +286,11 @@ function buildReport(results, configErrors = []) {
   };
 }
 
-function loadBaihu() {
-  try {
-    return require('baihu');
-  } catch (_) {
-    return null;
-  }
-}
-
-async function sendNotification(report, notifyImpl) {
-  const message = `${report.summary}\n\n${report.body}`;
-  log(`通知\n${SCRIPT_NAME}\n${message}`);
-
-  try {
-    let notify = notifyImpl;
-    if (typeof notify !== 'function') {
-      const baihu = loadBaihu();
-      if (baihu && typeof baihu.notify === 'function') {
-        notify = (...args) => baihu.notify(...args);
-      }
-    }
-    if (typeof notify === 'function') await notify(SCRIPT_NAME, message);
-  } catch (error) {
-    // 通知失败不应覆盖查询结果。
-    log(`WARN: 白虎通知发送失败：${stringifyError(error)}`);
-  }
+function emitNotification(report) {
+  console.log('[BHP_JSON] ' + JSON.stringify({
+    banana_summary: report.summary,
+    banana_report: report.body,
+  }));
 }
 
 async function run(options = {}) {
@@ -333,7 +313,7 @@ async function run(options = {}) {
   }
 
   const report = buildReport(results, errors);
-  await sendNotification(report, options.notifyImpl);
+  emitNotification(report);
 
   return {
     exitCode: report.hasFailure ? 1 : 0,
@@ -350,7 +330,7 @@ if (require.main === module) {
     .catch(async error => {
       log(`执行失败：${stringifyError(error)}`);
       const report = buildReport([], [`执行失败：${stringifyError(error)}`]);
-      await sendNotification(report);
+      emitNotification(report);
       process.exitCode = 1;
     });
 }
@@ -361,6 +341,7 @@ module.exports = {
   SCRIPT_NAME,
   buildLabel,
   buildReport,
+  emitNotification,
   formatData,
   formatDate,
   formatSuccess,
@@ -370,5 +351,4 @@ module.exports = {
   parseCardsConfig,
   queryCard,
   run,
-  sendNotification,
 };

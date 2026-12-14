@@ -349,6 +349,7 @@ def main() -> int:
     client = MuseClient(cookie_header)
     success = run_checkin(client)
     log(f"[Muse] 执行完成：{'成功' if success else '失败'}")
+    print(f"[BHP_VAR] summary={'成功' if success else '失败'}", flush=True)
     return 0 if success else 1
 
 

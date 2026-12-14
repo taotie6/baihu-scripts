@@ -200,64 +200,6 @@ class RenderTest(unittest.TestCase):
         self.assertNotIn("跟车", alert)
 
 
-class BaihuPushConfigTest(unittest.TestCase):
-    def test_not_configured_returns_none(self) -> None:
-        with patch.dict(os.environ, {}, clear=True):
-            self.assertIsNone(ALERT.BaihuPushConfig.from_env())
-
-    def test_partial_configuration_returns_none(self) -> None:
-        with patch.dict(os.environ, {"BHPKG_NOTIFY_TOKEN": "token"}, clear=True):
-            self.assertIsNone(ALERT.BaihuPushConfig.from_env())
-
-    def test_joined_credentials_are_rejected(self) -> None:
-        values = {
-            "BHPKG_NOTIFY_TOKEN": "old&new-token",
-            "BHPKG_NOTIFY_CHANNEL": "new-channel",
-        }
-        with patch.dict(os.environ, values, clear=True):
-            with self.assertRaisesRegex(ValueError, "删除重复项"):
-                ALERT.BaihuPushConfig.from_env()
-
-    def test_notify_url_query_parameters_are_preserved(self) -> None:
-        values = {
-            "BHPKG_NOTIFY_TOKEN": "token",
-            "BHPKG_NOTIFY_CHANNEL": "channel",
-            "BHPKG_NOTIFY_URL": "http://baihu/api?foo=1&bar=2",
-        }
-        with patch.dict(os.environ, values, clear=True):
-            config = ALERT.BaihuPushConfig.from_env()
-        assert config
-        self.assertEqual(config.url, "http://baihu/api?foo=1&bar=2")
-
-
-class PushBaihuTest(unittest.TestCase):
-    def setUp(self) -> None:
-        self.config = ALERT.BaihuPushConfig("token", "channel-1", "http://baihu/api")
-
-    def test_sends_markdown_payload_with_token_header(self) -> None:
-        response = MagicMock()
-        response.json.return_value = {"code": 200}
-        with patch.object(ALERT.requests, "post", return_value=response) as post:
-            self.assertTrue(ALERT.push_baihu(self.config, "标题", "内容"))
-        _, kwargs = post.call_args
-        self.assertEqual(kwargs["headers"], {"notify-token": "token"})
-        self.assertEqual(
-            kwargs["json"],
-            {
-                "channel_id": "channel-1",
-                "title": "标题",
-                "content": "内容",
-                "options": {"format": "markdown"},
-            },
-        )
-
-    def test_failure_is_reported_without_raising(self) -> None:
-        response = MagicMock()
-        response.json.return_value = {"code": 400, "msg": "channel not found"}
-        with patch.object(ALERT.requests, "post", return_value=response):
-            self.assertFalse(ALERT.push_baihu(self.config, "标题", "内容"))
-
-
 class MainFlowTest(unittest.TestCase):
     def run_main(self, *argv: str) -> tuple[int, str]:
         out: list[str] = []
@@ -283,25 +225,18 @@ class MainFlowTest(unittest.TestCase):
             code, output = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn("NOTIFY_UPDATE=0 今日无调仓更新", output)
+        self.assertIn("[BHP_VAR] summary=今日无调仓更新", output)
 
-    def test_update_run_sends_direct_push_when_configured(self) -> None:
+    def test_update_run_emits_notification_variables(self) -> None:
         client = MagicMock()
         client.get_latest_adjustment.return_value = latest_response(txn_day="2026-10-22")
-        push = MagicMock()
-        push.json.return_value = {"code": 200}
-        env = {
-            "BHPKG_NOTIFY_TOKEN": "token",
-            "BHPKG_NOTIFY_CHANNEL": "channel-1",
-        }
-        with patch.dict(os.environ, env, clear=True), \
+        with patch.dict(os.environ, {}, clear=True), \
                 patch.object(ALERT, "QiemanClient", return_value=client), \
-                patch.object(ALERT.requests, "post", return_value=push) as post, \
                 patch.object(ALERT, "today_str", return_value="2026-10-22"):
             code, output = self.run_main()
         self.assertEqual(code, 0)
         self.assertIn("NOTIFY_UPDATE=1 #841", output)
-        self.assertIn("白虎直推：已发送", output)
-        self.assertEqual(post.call_count, 1)
+        self.assertIn("[BHP_VAR] summary=#841 买入1份广发A500", output)
 
     def test_all_plans_failed_exits_non_zero(self) -> None:
         client = MagicMock()
