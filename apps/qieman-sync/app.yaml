@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "qieman-sync"
 name: "且慢顾投计划同步"
-version: "1.5.1"
+version: "1.6.0"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-12-15T15:39:19+08:00"
+last_commit: "2026-12-15T23:11:48+08:00"
 template:
   - tag: "QiemanSync"
   - mise_languages: "python@3.12.11"
-description: "抓取且慢顾投计划持仓与调仓记录，可选同步飞书多维表格；主任务摘要和 Token 到期提醒均由 Manifest 声明式规则发送。"
+description: "抓取且慢顾投计划持仓、计划概览与调仓记录，可选同步飞书多维表格；主任务摘要和 Token 到期提醒均由 Manifest 声明式规则发送。"
 homepage: "https://qieman.com/longwin/compositions/LONG_WIN"
 build_opts:
   force_setup: false

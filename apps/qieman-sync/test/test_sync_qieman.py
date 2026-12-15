@@ -176,14 +176,32 @@ class QiemanClientAuthTest(unittest.TestCase):
 class OrganisePlanTest(unittest.TestCase):
     def setUp(self) -> None:
         self.composition = {
+            "prodCode": "LONG_WIN",
+            "nav": 1.2345,
+            "navDate": 1760000000000,
+            "fromSetupReturn": 0.125,
+            "annualCompoundedReturn": 0.06,
+            "maxDrawdown": -0.2,
+            "sharpe": 1.25,
+            "volatility": 0.15,
             "investedUnit": 10,
+            "adjustedCount": 9,
+            "risk5LevelName": "R4",
+            "establishDate": 1500000000000,
+            "joinedCount": 12345,
+            "tradeLimit": {"minUnitAmount": 1, "maxUnitAmount": 100},
             "composition": [
                 {
                     "className": "A股",
                     "percent": 0.6,
                     "compList": [
                         {
-                            "fund": {"fundCode": "000001", "fundName": "基金一"},
+                            "fund": {
+                                "fundCode": "000001",
+                                "fundName": "基金一",
+                                "isQdii": True,
+                            },
+                            "shareType": "A",
                             "percent": 0.4,
                             "planUnit": 4,
                             "nav": 1.2,
@@ -251,6 +269,19 @@ class OrganisePlanTest(unittest.TestCase):
         self.assertEqual(report["all_funds"][0]["dividend_type"], "红利再投")
         self.assertIsNone(report["all_funds"][1]["dividend_type"])
 
+    def test_organises_overview_and_new_holding_fields(self) -> None:
+        report = QIEMAN.organise_plan(
+            "LONG_WIN", "测试计划", self.composition, self.history, history_limit=1
+        )
+        self.assertEqual(report["all_funds"][0]["share_type"], "A")
+        self.assertIs(report["all_funds"][0]["is_qdii"], True)
+        self.assertIsNone(report["all_funds"][1]["share_type"])
+        self.assertIsNone(report["all_funds"][1]["is_qdii"])
+        self.assertEqual(report["plan_overview"]["plan_code"], "LONG_WIN")
+        self.assertEqual(report["plan_overview"]["nav"], 1.2345)
+        self.assertEqual(report["plan_overview"]["min_unit_amount"], 1)
+        self.assertEqual(report["plan_overview"]["max_unit_amount"], 100)
+
     def test_notification_includes_failures(self) -> None:
         report = QIEMAN.organise_plan(
             "LONG_WIN", "测试计划", self.composition, self.history, history_limit=1
@@ -260,6 +291,96 @@ class OrganisePlanTest(unittest.TestCase):
         )
         self.assertIn("飞书：未配置，已跳过", content)
         self.assertIn("异常：计划 B：请求失败", content)
+
+
+class PlanOverviewFieldsTest(unittest.TestCase):
+    def test_decimal_percentages_and_all_fields_are_written(self) -> None:
+        report = {
+            "code": "LONG_WIN",
+            "name": "长赢指数150计划",
+            "plan_overview": {
+                "plan_code": "LONG_WIN",
+                "nav": 1.2345,
+                "nav_date": 1760000000000,
+                "from_setup_return": 0.125,
+                "annual_compounded_return": 0.06,
+                "max_drawdown": -0.2,
+                "sharpe": 1.25,
+                "volatility": 0.15,
+                "invested_unit": 10,
+                "adjusted_count": 9,
+                "risk_level": "R4",
+                "establish_date": 1500000000000,
+                "joined_count": 12345,
+                "min_unit_amount": 1,
+                "max_unit_amount": 100,
+            },
+        }
+        synced_at = QIEMAN.datetime(
+            2026, 12, 15, 23, 30, tzinfo=QIEMAN.ZoneInfo("Asia/Shanghai")
+        )
+
+        fields = QIEMAN.plan_overview_fields(report, synced_at=synced_at)
+
+        self.assertEqual(
+            list(fields), [field["name"] for field in QIEMAN.PLAN_OVERVIEW_FIELDS]
+        )
+        self.assertEqual(len(fields), 17)
+        self.assertEqual(fields["日期"], "2026/12/15")
+        self.assertEqual(fields["计划净值"], 1.2345)
+        self.assertEqual(fields["净值日期"], 1760000000000)
+        self.assertEqual(fields["成立以来收益率"], 0.125)
+        self.assertEqual(fields["年化收益率"], 0.06)
+        self.assertEqual(fields["最大回撤"], -0.2)
+        self.assertEqual(fields["夏普比率"], 1.25)
+        self.assertEqual(fields["波动率"], 0.15)
+        self.assertEqual(fields["最小交易份数"], 1)
+        self.assertEqual(fields["最大交易份数"], 100)
+
+    def test_percentage_values_are_divided_by_100_using_setup_return(self) -> None:
+        report = {
+            "code": "LONG_WIN",
+            "name": "测试计划",
+            "plan_overview": {
+                "from_setup_return": 12.5,
+                "annual_compounded_return": 6,
+                "max_drawdown": -20,
+                "volatility": 15,
+                "sharpe": 1.25,
+            },
+        }
+        fields = QIEMAN.plan_overview_fields(report)
+        self.assertEqual(fields["成立以来收益率"], 0.125)
+        self.assertEqual(fields["年化收益率"], 0.06)
+        self.assertEqual(fields["最大回撤"], -0.2)
+        self.assertEqual(fields["波动率"], 0.15)
+        self.assertEqual(fields["夏普比率"], 1.25)
+
+    def test_missing_values_remain_empty(self) -> None:
+        report = {
+            "code": "LONG_WIN",
+            "name": "测试计划",
+            "plan_overview": {"from_setup_return": None},
+        }
+        fields = QIEMAN.plan_overview_fields(report)
+        for name in (
+            "计划净值",
+            "净值日期",
+            "成立以来收益率",
+            "年化收益率",
+            "最大回撤",
+            "夏普比率",
+            "波动率",
+            "已投入份数",
+            "调仓次数",
+            "风险等级",
+            "成立日期",
+            "参与人数",
+            "最小交易份数",
+            "最大交易份数",
+        ):
+            self.assertIsNone(fields[name], name)
+        self.assertEqual(fields["计划代码"], "LONG_WIN")
 
 
 class FeishuConfigTest(unittest.TestCase):
@@ -502,6 +623,8 @@ class FeishuSyncTest(unittest.TestCase):
                     "nav_date": 1760000000000,
                     "unit_value": 1,
                     "dividend_type": "红利再投",
+                    "share_type": "A",
+                    "is_qdii": True,
                 },
                 {
                     "fund_code": "000002",
@@ -513,6 +636,8 @@ class FeishuSyncTest(unittest.TestCase):
                     "nav_date": 1760000000000,
                     "unit_value": None,
                     "dividend_type": "现金分红",
+                    "share_type": None,
+                    "is_qdii": False,
                 },
             ],
             "history": [
@@ -564,8 +689,108 @@ class FeishuSyncTest(unittest.TestCase):
         self.assertEqual(len(batch_update.call_args_list[0].args[1]), 1)
         holding_update = batch_update.call_args_list[0].args[1][0]
         self.assertEqual(holding_update["fields"]["分红方式"], "红利再投")
+        self.assertEqual(holding_update["fields"]["份额类型"], "A")
+        self.assertIs(holding_update["fields"]["是否QDII"], True)
         holding_create = batch_create.call_args_list[0].args[1][0]
         self.assertEqual(holding_create["fields"]["分红方式"], "现金分红")
+        self.assertIsNone(holding_create["fields"]["份额类型"])
+        self.assertIs(holding_create["fields"]["是否QDII"], False)
+
+    def test_plan_overview_creates_daily_snapshot_and_logs_percentages(self) -> None:
+        report = {
+            "code": "LONG_WIN",
+            "name": "测试计划",
+            "plan_overview": {
+                "from_setup_return": 0.125,
+                "annual_compounded_return": None,
+                "max_drawdown": -0.2,
+                "volatility": 0.15,
+            },
+        }
+        tables = {QIEMAN.PLAN_OVERVIEW_TABLE_NAME: QIEMAN.PLAN_OVERVIEW_TABLE_ID}
+        synced_at = QIEMAN.datetime(
+            2026, 12, 15, 20, 30, tzinfo=QIEMAN.ZoneInfo("Asia/Shanghai")
+        )
+        output = io.StringIO()
+        with patch.object(self.client, "ensure_fields", return_value=0), patch.object(
+            self.client, "list_records", return_value=[]
+        ), patch.object(self.client, "batch_create") as batch_create, patch.object(
+            self.client, "batch_update"
+        ) as batch_update, redirect_stdout(output):
+            result = self.client.sync_plan_overview(
+                report, tables, synced_at=synced_at
+            )
+
+        self.assertIn("计划概览新增 1", result)
+        batch_update.assert_not_called()
+        batch_create.assert_called_once()
+        self.assertEqual(batch_create.call_args.args[0], QIEMAN.PLAN_OVERVIEW_TABLE_ID)
+        fields = batch_create.call_args.args[1][0]["fields"]
+        self.assertEqual(fields["日期"], "2026/12/15")
+        self.assertIsNone(fields["年化收益率"])
+        self.assertIn("成立以来收益率=0.125", output.getvalue())
+        self.assertIn("年化收益率=None", output.getvalue())
+
+    def test_plan_overview_updates_same_plan_and_date_only(self) -> None:
+        report = {
+            "code": "LONG_WIN",
+            "name": "测试计划",
+            "plan_overview": {"from_setup_return": 0.125},
+        }
+        tables = {QIEMAN.PLAN_OVERVIEW_TABLE_NAME: QIEMAN.PLAN_OVERVIEW_TABLE_ID}
+        same_day = QIEMAN.datetime(
+            2026, 12, 15, tzinfo=QIEMAN.ZoneInfo("Asia/Shanghai")
+        )
+        records = [
+            {
+                "record_id": "rec-overview",
+                "fields": {
+                    "计划名称": [{"text": "测试计划"}],
+                    "日期": int(same_day.timestamp() * 1000),
+                },
+            },
+            {
+                "record_id": "rec-other-plan",
+                "fields": {"计划名称": "其他计划", "日期": "2026/12/15"},
+            },
+        ]
+        with patch.object(self.client, "ensure_fields", return_value=0), patch.object(
+            self.client, "list_records", return_value=records
+        ), patch.object(self.client, "batch_create") as batch_create, patch.object(
+            self.client, "batch_update"
+        ) as batch_update:
+            result = self.client.sync_plan_overview(
+                report, tables, synced_at=same_day
+            )
+
+        self.assertIn("计划概览同日更新 1", result)
+        batch_create.assert_not_called()
+        updates = batch_update.call_args.args[1]
+        self.assertEqual(len(updates), 1)
+        self.assertEqual(updates[0]["record_id"], "rec-overview")
+
+    def test_overview_failure_does_not_block_other_plans(self) -> None:
+        reports = [
+            {"code": "LONG_WIN", "name": "计划 A"},
+            {"code": "LONG_WIN_S", "name": "计划 B"},
+        ]
+        with patch.object(
+            QIEMAN.FeishuConfig, "from_env", return_value=self.client.config
+        ), patch.object(
+            QIEMAN, "FeishuBitableClient", return_value=self.client
+        ), patch.object(self.client, "list_tables", return_value=[]), patch.object(
+            self.client, "sync_report", side_effect=["原表 A 完成", "原表 B 完成"]
+        ) as sync_report, patch.object(
+            self.client,
+            "sync_plan_overview",
+            side_effect=[RuntimeError("写入失败"), "计划 B 计划概览新增 1"],
+        ) as sync_overview:
+            result = QIEMAN.sync_feishu(reports, disabled=False)
+
+        self.assertEqual(sync_report.call_count, 2)
+        self.assertEqual(sync_overview.call_count, 2)
+        self.assertIn("计划 A 计划概览同步失败：写入失败", result)
+        self.assertIn("计划 B 计划概览新增 1", result)
 
     def test_sync_report_updates_history_when_nav_is_zero(self) -> None:
         report = {

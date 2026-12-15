@@ -39,6 +39,10 @@ TEXT_FIELD = 1
 NUMBER_FIELD = 2
 SELECT_FIELD = 3
 DATE_FIELD = 5
+CHECKBOX_FIELD = 7
+PLAN_OVERVIEW_TABLE_NAME = "计划概览"
+PLAN_OVERVIEW_TABLE_ID = "tblw1LpvOTiGejO7"
+PLAN_OVERVIEW_TIMEZONE = ZoneInfo("Asia/Shanghai")
 # 以下字段定义与原多维表格（全天候系统）逐列核对过：类型、单选选项、
 # 数字与日期格式均保持一致，仅在新建表/字段时使用，已有字段永不改动。
 HOLDING_FIELDS = [
@@ -102,6 +106,8 @@ HOLDING_FIELDS = [
             ]
         },
     },
+    {"name": "份额类型", "type": TEXT_FIELD, "desc": "且慢持仓明细中的基金份额类型，如 A 或 C。"},
+    {"name": "是否QDII", "type": CHECKBOX_FIELD, "desc": "且慢持仓明细中的基金是否为 QDII。"},
 ]
 HISTORY_FIELDS = [
     {
@@ -156,6 +162,98 @@ HISTORY_FIELDS = [
         "property": {"auto_fill": False, "date_formatter": "yyyy/MM/dd"},
     },
 ]
+PLAN_OVERVIEW_FIELDS = [
+    {"name": "计划名称", "type": TEXT_FIELD, "desc": "QIEMAN_PLANS 配置的计划显示名称，与日期组成每日快照唯一键。"},
+    {
+        "name": "日期",
+        "type": DATE_FIELD,
+        "desc": "本次同步日期（Asia/Shanghai），与计划名称组成每日快照唯一键。",
+        "ui_type": "DateTime",
+        "property": {"auto_fill": False, "date_formatter": "yyyy/MM/dd"},
+    },
+    {"name": "计划代码", "type": TEXT_FIELD, "desc": "且慢计划 prodCode 或 faceCode。"},
+    {
+        "name": "计划净值",
+        "type": NUMBER_FIELD,
+        "desc": "且慢计划最新净值。",
+        "property": {"formatter": "0.0000"},
+    },
+    {
+        "name": "净值日期",
+        "type": DATE_FIELD,
+        "desc": "计划净值对应的日期。",
+        "ui_type": "DateTime",
+        "property": {"auto_fill": False, "date_formatter": "yyyy/MM/dd"},
+    },
+    {
+        "name": "成立以来收益率",
+        "type": NUMBER_FIELD,
+        "desc": "计划成立以来收益率，写入 0–1 小数。",
+        "property": {"formatter": "0.00%"},
+    },
+    {
+        "name": "年化收益率",
+        "type": NUMBER_FIELD,
+        "desc": "计划年化收益率，写入 0–1 小数。",
+        "property": {"formatter": "0.00%"},
+    },
+    {
+        "name": "最大回撤",
+        "type": NUMBER_FIELD,
+        "desc": "计划最大回撤，写入 0–1 小数。",
+        "property": {"formatter": "0.00%"},
+    },
+    {
+        "name": "夏普比率",
+        "type": NUMBER_FIELD,
+        "desc": "计划夏普比率。",
+        "property": {"formatter": "0.00"},
+    },
+    {
+        "name": "波动率",
+        "type": NUMBER_FIELD,
+        "desc": "计划波动率，写入 0–1 小数。",
+        "property": {"formatter": "0.00%"},
+    },
+    {
+        "name": "已投入份数",
+        "type": NUMBER_FIELD,
+        "desc": "计划已投入份数。",
+        "property": {"formatter": "1,000"},
+    },
+    {
+        "name": "调仓次数",
+        "type": NUMBER_FIELD,
+        "desc": "计划累计调仓次数。",
+        "property": {"formatter": "0"},
+    },
+    {"name": "风险等级", "type": TEXT_FIELD, "desc": "且慢计划风险等级，如 R4。"},
+    {
+        "name": "成立日期",
+        "type": DATE_FIELD,
+        "desc": "计划成立日期。",
+        "ui_type": "DateTime",
+        "property": {"auto_fill": False, "date_formatter": "yyyy/MM/dd"},
+    },
+    {
+        "name": "参与人数",
+        "type": NUMBER_FIELD,
+        "desc": "计划参与人数。",
+        "property": {"formatter": "1,000"},
+    },
+    {
+        "name": "最小交易份数",
+        "type": NUMBER_FIELD,
+        "desc": "计划 tradeLimit 中的最小交易份数。",
+        "property": {"formatter": "0"},
+    },
+    {
+        "name": "最大交易份数",
+        "type": NUMBER_FIELD,
+        "desc": "计划 tradeLimit 中的最大交易份数。",
+        "property": {"formatter": "0"},
+    },
+]
 
 
 def log(message: str, *, error: bool = False) -> None:
@@ -201,11 +299,33 @@ def _number(value: Any, default: float = 0.0) -> float:
     return result if math.isfinite(result) else default
 
 
+def _optional_number(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result if math.isfinite(result) else None
+
+
 def _timestamp(value: Any) -> int:
     try:
         return int(value or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def _optional_timestamp(value: Any) -> int | None:
+    timestamp = _timestamp(value)
+    return timestamp or None
+
+
+def _optional_text(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 def _timezone() -> ZoneInfo:
@@ -452,6 +572,12 @@ def organise_plan(
                     else _number(raw_item.get("unitValue"))
                 ),
                 "dividend_type": (dividend_methods or {}).get(fund_code),
+                "share_type": _optional_text(raw_item.get("shareType")),
+                "is_qdii": (
+                    raw_fund.get("isQdii")
+                    if isinstance(raw_fund.get("isQdii"), bool)
+                    else None
+                ),
             }
             if fund["fund_code"]:
                 funds.append(fund)
@@ -505,10 +631,36 @@ def organise_plan(
         if fund["target_percent"] > 0 or fund["plan_unit"] > 0
     ]
     active_funds.sort(key=lambda item: item["target_percent"], reverse=True)
+    trade_limit = composition.get("tradeLimit")
+    if not isinstance(trade_limit, dict):
+        trade_limit = {}
     return {
         "code": code,
         "name": name,
         "invested_unit": _number(composition.get("investedUnit")),
+        "plan_overview": {
+            "plan_code": (
+                _optional_text(composition.get("prodCode"))
+                or _optional_text(composition.get("faceCode"))
+                or code
+            ),
+            "nav": _optional_number(composition.get("nav")),
+            "nav_date": _optional_timestamp(composition.get("navDate")),
+            "from_setup_return": _optional_number(composition.get("fromSetupReturn")),
+            "annual_compounded_return": _optional_number(
+                composition.get("annualCompoundedReturn")
+            ),
+            "max_drawdown": _optional_number(composition.get("maxDrawdown")),
+            "sharpe": _optional_number(composition.get("sharpe")),
+            "volatility": _optional_number(composition.get("volatility")),
+            "invested_unit": _optional_number(composition.get("investedUnit")),
+            "adjusted_count": _optional_number(composition.get("adjustedCount")),
+            "risk_level": _optional_text(composition.get("risk5LevelName")),
+            "establish_date": _optional_timestamp(composition.get("establishDate")),
+            "joined_count": _optional_number(composition.get("joinedCount")),
+            "min_unit_amount": _optional_number(trade_limit.get("minUnitAmount")),
+            "max_unit_amount": _optional_number(trade_limit.get("maxUnitAmount")),
+        },
         "active_fund_count": len(active_funds),
         "groups": groups,
         "top_funds": active_funds[:5],
@@ -578,6 +730,80 @@ def render_task_summary(
     if failures:
         content += "\n\n异常：" + "；".join(failures)
     return content
+
+
+def plan_overview_fields(
+    report: dict[str, Any], *, synced_at: datetime | None = None
+) -> dict[str, Any]:
+    snapshot = report.get("plan_overview") or {}
+    current = (synced_at or datetime.now(tz=PLAN_OVERVIEW_TIMEZONE)).astimezone(
+        PLAN_OVERVIEW_TIMEZONE
+    )
+    from_setup_return = snapshot.get("from_setup_return")
+    percent_divisor = (
+        100
+        if from_setup_return is not None and not -1 <= from_setup_return <= 5
+        else 1
+    )
+
+    def percent(key: str) -> float | None:
+        value = snapshot.get(key)
+        return None if value is None else value / percent_divisor
+
+    return {
+        "计划名称": report["name"],
+        "日期": current.strftime("%Y/%m/%d"),
+        "计划代码": snapshot.get("plan_code") or report["code"],
+        "计划净值": snapshot.get("nav"),
+        "净值日期": snapshot.get("nav_date"),
+        "成立以来收益率": percent("from_setup_return"),
+        "年化收益率": percent("annual_compounded_return"),
+        "最大回撤": percent("max_drawdown"),
+        "夏普比率": snapshot.get("sharpe"),
+        "波动率": percent("volatility"),
+        "已投入份数": snapshot.get("invested_unit"),
+        "调仓次数": snapshot.get("adjusted_count"),
+        "风险等级": snapshot.get("risk_level"),
+        "成立日期": snapshot.get("establish_date"),
+        "参与人数": snapshot.get("joined_count"),
+        "最小交易份数": snapshot.get("min_unit_amount"),
+        "最大交易份数": snapshot.get("max_unit_amount"),
+    }
+
+
+def _overview_record_text(value: Any) -> str:
+    if isinstance(value, list):
+        return "".join(
+            str(item.get("text") or "")
+            for item in value
+            if isinstance(item, dict)
+        ).strip()
+    return str(value or "").strip()
+
+
+def _overview_date_key(value: Any) -> str:
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return datetime.fromtimestamp(
+            value / 1000, tz=PLAN_OVERVIEW_TIMEZONE
+        ).strftime("%Y/%m/%d")
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if text.isdigit():
+        return datetime.fromtimestamp(
+            int(text) / 1000, tz=PLAN_OVERVIEW_TIMEZONE
+        ).strftime("%Y/%m/%d")
+    for fmt in ("%Y/%m/%d", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y/%m/%d")
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(text).astimezone(
+            PLAN_OVERVIEW_TIMEZONE
+        ).strftime("%Y/%m/%d")
+    except ValueError:
+        return text
 
 
 def _env_value(name: str, default: str = "") -> str:
@@ -859,6 +1085,44 @@ class FeishuBitableClient:
             )
         return len(records)
 
+    def sync_plan_overview(
+        self,
+        report: dict[str, Any],
+        tables: dict[str, str],
+        *,
+        synced_at: datetime | None = None,
+    ) -> str:
+        log(f"飞书：同步计划概览 → 「{PLAN_OVERVIEW_TABLE_NAME}」（{report['name']}）")
+        table_id = self.ensure_table(
+            PLAN_OVERVIEW_TABLE_NAME, PLAN_OVERVIEW_FIELDS, tables
+        )
+        added_fields = self.ensure_fields(table_id, PLAN_OVERVIEW_FIELDS)
+        log(f"飞书：计划概览字段已就绪（补建 {added_fields}，已有字段未改动）")
+        fields = plan_overview_fields(report, synced_at=synced_at)
+        key = (fields["计划名称"], fields["日期"])
+        existing: dict[tuple[str, str], str] = {}
+        for record in self.list_records(table_id):
+            record_fields = record.get("fields")
+            if not record.get("record_id") or not isinstance(record_fields, dict):
+                continue
+            name = _overview_record_text(record_fields.get("计划名称"))
+            date = _overview_date_key(record_fields.get("日期"))
+            if name and date:
+                existing[(name, date)] = str(record["record_id"])
+        percent_values = "，".join(
+            f"{name}={fields[name]!r}"
+            for name in ("成立以来收益率", "年化收益率", "最大回撤", "波动率")
+        )
+        log(f"飞书：{report['name']} 计划概览百分比实际写入值：{percent_values}")
+        if key in existing:
+            self.batch_update(
+                table_id,
+                [{"record_id": existing[key], "fields": fields}],
+            )
+            return f"{report['name']} 计划概览同日更新 1"
+        self.batch_create(table_id, [{"fields": fields}])
+        return f"{report['name']} 计划概览新增 1"
+
     def sync_report(self, report: dict[str, Any], tables: dict[str, str]) -> str:
         log(f"飞书：开始同步计划「{report['name']}」（{report['code']}）")
         log(f"飞书：[1/2] 同步持仓组合 → 「{report['name']}」")
@@ -887,6 +1151,8 @@ class FeishuBitableClient:
                 "净值日期": fund["nav_date"] or None,
                 "主理人持有单价": fund["unit_value"],
                 "分红方式": fund.get("dividend_type"),
+                "份额类型": fund.get("share_type"),
+                "是否QDII": fund.get("is_qdii"),
             }
             record_id = existing_holdings.get(fund["fund_code"])
             if record_id:
@@ -986,6 +1252,16 @@ def sync_feishu(reports: list[dict[str, Any]], disabled: bool) -> str:
     }
     log(f"飞书：共找到 {len(tables)} 个数据表：{list(tables)}")
     results = [client.sync_report(report, tables) for report in reports]
+    synced_at = datetime.now(tz=PLAN_OVERVIEW_TIMEZONE)
+    for report in reports:
+        try:
+            results.append(
+                client.sync_plan_overview(report, tables, synced_at=synced_at)
+            )
+        except Exception as exc:
+            message = f"{report['name']} 计划概览同步失败：{exc}"
+            log(f"WARN: {message}", error=True)
+            results.append(message)
     return "；".join(results)
 
 
@@ -1100,7 +1376,7 @@ def main() -> int:
             )
         except Exception as exc:
             failures.append(f"{name}：{exc}")
-            log(f"ERROR: {name} 获取或整理失败：{exc}", error=True)
+            log(f"WARN: {name} 获取或整理失败，已跳过该计划：{exc}", error=True)
 
     if not reports:
         return 1
