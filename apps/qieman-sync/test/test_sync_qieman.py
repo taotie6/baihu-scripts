@@ -326,7 +326,13 @@ class PlanOverviewFieldsTest(unittest.TestCase):
             list(fields), [field["name"] for field in QIEMAN.PLAN_OVERVIEW_FIELDS]
         )
         self.assertEqual(len(fields), 17)
-        self.assertEqual(fields["日期"], "2026/12/15")
+        self.assertEqual(
+            fields["日期"],
+            int(
+                synced_at.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+                * 1000
+            ),
+        )
         self.assertEqual(fields["计划净值"], 1.2345)
         self.assertEqual(fields["净值日期"], 1760000000000)
         self.assertEqual(fields["成立以来收益率"], 0.125)
@@ -726,7 +732,13 @@ class FeishuSyncTest(unittest.TestCase):
         batch_create.assert_called_once()
         self.assertEqual(batch_create.call_args.args[0], QIEMAN.PLAN_OVERVIEW_TABLE_ID)
         fields = batch_create.call_args.args[1][0]["fields"]
-        self.assertEqual(fields["日期"], "2026/12/15")
+        self.assertEqual(
+            fields["日期"],
+            int(
+                synced_at.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+                * 1000
+            ),
+        )
         self.assertIsNone(fields["年化收益率"])
         self.assertIn("成立以来收益率=0.125", output.getvalue())
         self.assertIn("年化收益率=None", output.getvalue())

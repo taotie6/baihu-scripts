@@ -739,6 +739,7 @@ def plan_overview_fields(
     current = (synced_at or datetime.now(tz=PLAN_OVERVIEW_TIMEZONE)).astimezone(
         PLAN_OVERVIEW_TIMEZONE
     )
+    sync_date = current.replace(hour=0, minute=0, second=0, microsecond=0)
     from_setup_return = snapshot.get("from_setup_return")
     percent_divisor = (
         100
@@ -752,7 +753,7 @@ def plan_overview_fields(
 
     return {
         "计划名称": report["name"],
-        "日期": current.strftime("%Y/%m/%d"),
+        "日期": int(sync_date.timestamp() * 1000),
         "计划代码": snapshot.get("plan_code") or report["code"],
         "计划净值": snapshot.get("nav"),
         "净值日期": snapshot.get("nav_date"),
@@ -1099,7 +1100,7 @@ class FeishuBitableClient:
         added_fields = self.ensure_fields(table_id, PLAN_OVERVIEW_FIELDS)
         log(f"飞书：计划概览字段已就绪（补建 {added_fields}，已有字段未改动）")
         fields = plan_overview_fields(report, synced_at=synced_at)
-        key = (fields["计划名称"], fields["日期"])
+        key = (fields["计划名称"], _overview_date_key(fields["日期"]))
         existing: dict[tuple[str, str], str] = {}
         for record in self.list_records(table_id):
             record_fields = record.get("fields")
