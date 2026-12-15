@@ -1,14 +1,14 @@
 spec_version: "v1"
 id: "iios-checkin"
 name: "iios.fun 每日签到"
-version: "1.1.1"
+version: "1.1.2"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-12-15T15:39:19+08:00"
+last_commit: "2026-12-15T17:22:00+08:00"
 template:
   - tag: "IiosCheckin"
   - mise_languages: "node@23.11.1"
-description: "iios.fun 每日签到白虎应用，支持单账号、多账号、WASM 签名与 Manifest 声明式通知。"
+description: "iios.fun 每日签到白虎应用，支持单账号、多账号、WASM 签名、积分余额展示与 Manifest 声明式通知。"
 homepage: "https://www.iios.fun"
 build_opts:
   force_setup: false

@@ -21,6 +21,30 @@ function fakeRuntime(decodedPayload) {
   };
 }
 
+function sequenceRuntime(decodedPayloads) {
+  const configs = [];
+  let decodeIndex = 0;
+  return {
+    configs,
+    async encode(config) {
+      configs.push(config);
+      return { s: 'request-signature', d: 'encoded-request' };
+    },
+    async decode() {
+      if (decodeIndex >= decodedPayloads.length) throw new Error('unexpected decode');
+      return { d: JSON.stringify(decodedPayloads[decodeIndex++]) };
+    },
+  };
+}
+
+function signedResponse(status) {
+  return {
+    status,
+    headers: { 'x-signature': 'response-signature' },
+    body: 'encoded-response',
+  };
+}
+
 test('signed 403 saying the account already checked in is successful', async () => {
   const result = await checkinSession(
     { label: 'account-2', token: 'test-token', cookie: '', userAgent: 'test-agent' },
@@ -77,18 +101,19 @@ test('a Cloudflare challenge produces an actionable error', async () => {
 
 test('a successful account is not requested again during a same-day task retry', async () => {
   preferences.delete('iios_success_cache');
-  const session = { label: 'account-2', token: 'stable-token', cookie: '', userAgent: 'test-agent' };
+  const session = { label: 'account-cached', token: 'stable-token', cookie: '', userAgent: 'test-agent' };
   const first = await checkinSession(session, {
-    runtime: fakeRuntime({ result: { points: 42 } }),
+    runtime: sequenceRuntime([
+      { result: { points: 2 } },
+      { result: { points: 42 } },
+    ]),
     async request() {
-      return {
-        status: 200,
-        headers: { 'x-signature': 'response-signature' },
-        body: 'encoded-response',
-      };
+      return signedResponse(200);
     },
   });
   assert.equal(first.ok, true);
+  assert.equal(first.balance, 42);
+  assert.equal(first.summary, '签到成功，获得 2 积分，当前积分余额：42');
 
   const retry = await checkinSession(session, {
     runtime: fakeRuntime({}),
@@ -97,6 +122,7 @@ test('a successful account is not requested again during a same-day task retry',
   assert.equal(retry.ok, true);
   assert.equal(retry.cached, true);
   assert.match(retry.payload.message, /此前已签到成功/);
+  assert.match(retry.payload.message, /当前积分余额：42/);
 });
 
 test('single-account refreshed tokens are persisted to IIOS_TOKEN', () => {
@@ -142,4 +168,138 @@ test('refreshed tokens are reused by account on the next request', async () => {
   });
 
   assert.equal(result.ok, true);
+});
+
+test('successful check-in queries and displays the current points balance', async () => {
+  preferences.delete('iios_success_cache');
+  const session = { label: 'balance-success', token: 'test-token', cookie: 'cookie', userAgent: 'test-agent' };
+  const runtime = sequenceRuntime([
+    { result: { points: 2 } },
+    { result: { points: 42 } },
+  ]);
+  const requests = [];
+
+  const result = await checkinSession(session, {
+    runtime,
+    async request(options) {
+      requests.push(options);
+      if (options.url.endsWith('/api/task')) return signedResponse(200);
+      if (options.url.endsWith('/api/user/info')) return signedResponse(200);
+      throw new Error('unexpected request: ' + options.url);
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.balance, 42);
+  assert.equal(result.summary, '签到成功，获得 2 积分，当前积分余额：42');
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].url, 'https://www.iios.fun/api/task');
+  assert.equal(requests[0].method, 'POST');
+  assert.ok(requests[0].body);
+  assert.equal(requests[1].url, 'https://www.iios.fun/api/user/info');
+  assert.equal(requests[1].method, 'GET');
+  assert.equal(Object.prototype.hasOwnProperty.call(requests[1], 'body'), false);
+  assert.equal(runtime.configs.length, 2);
+  assert.equal(runtime.configs[0].url, '/task');
+  assert.equal(runtime.configs[0].method, 'POST');
+  assert.equal(runtime.configs[1].url, '/user/info');
+  assert.equal(runtime.configs[1].method, 'GET');
+  assert.equal(Object.prototype.hasOwnProperty.call(runtime.configs[1], 'data'), false);
+});
+
+test('balance lookup failure does not turn a successful check-in into a failure', async () => {
+  preferences.delete('iios_success_cache');
+  const session = { label: 'balance-failure', token: 'test-token', cookie: '', userAgent: 'test-agent' };
+  const runtime = sequenceRuntime([
+    { result: { points: 2 } },
+    { message: 'balance endpoint unavailable' },
+  ]);
+
+  const result = await checkinSession(session, {
+    runtime,
+    async request(options) {
+      if (options.url.endsWith('/api/task')) return signedResponse(200);
+      if (options.url.endsWith('/api/user/info')) return signedResponse(500);
+      throw new Error('unexpected request: ' + options.url);
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.balance, null);
+  assert.equal(result.balanceError, 'HTTP 500');
+  assert.equal(result.summary, '签到成功，获得 2 积分，积分余额查询失败');
+});
+
+test('an already checked-in account still queries and displays its points balance', async () => {
+  preferences.delete('iios_success_cache');
+  const session = { label: 'balance-already-checked', token: 'test-token', cookie: '', userAgent: 'test-agent' };
+  const requests = [];
+  const runtime = sequenceRuntime([
+    { message: '今日已签到' },
+    { result: { points: 0 } },
+  ]);
+
+  const result = await checkinSession(session, {
+    runtime,
+    async request(options) {
+      requests.push(options);
+      if (options.url.endsWith('/api/task')) return signedResponse(403);
+      if (options.url.endsWith('/api/user/info')) return signedResponse(200);
+      throw new Error('unexpected request: ' + options.url);
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.alreadyCheckedIn, true);
+  assert.equal(result.balance, 0);
+  assert.equal(result.summary, '今日已签到，当前积分余额：0');
+  assert.equal(requests.length, 2);
+});
+
+test('a valid check-in with missing balance data reports a balance lookup failure', async () => {
+  preferences.delete('iios_success_cache');
+  const session = { label: 'balance-missing', token: 'test-token', cookie: '', userAgent: 'test-agent' };
+  const runtime = sequenceRuntime([
+    { result: { points: 2 } },
+    { result: {} },
+  ]);
+
+  const result = await checkinSession(session, {
+    runtime,
+    async request() { return signedResponse(200); },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.balance, null);
+  assert.equal(result.balanceError, '响应缺少积分余额');
+  assert.equal(result.summary, '签到成功，获得 2 积分，积分余额查询失败');
+});
+
+test('refreshed tokens are reused for the balance request and balance tokens are persisted', async () => {
+  delete process.env.IIOS_SESSIONS;
+  preferences.delete('iios_sessions');
+  preferences.delete('iios_token');
+  preferences.delete('iios_token_cache');
+  preferences.delete('iios_success_cache');
+  const session = { label: 'balance-token-refresh', token: 'old-token', cookie: '', userAgent: 'test-agent' };
+  const runtime = sequenceRuntime([
+    { result: { points: 2 }, token: 'new-token' },
+    { result: { points: 50 }, token: 'newer-token' },
+  ]);
+  const requests = [];
+
+  const result = await checkinSession(session, {
+    runtime,
+    async request(options) {
+      requests.push(options);
+      return signedResponse(200);
+    },
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.balance, 50);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].headers.Authorization, 'Basic old-token');
+  assert.equal(requests[1].headers.Authorization, 'Basic new-token');
+  assert.equal(preferences.get('iios_token'), 'newer-token');
 });

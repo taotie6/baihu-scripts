@@ -1,4 +1,5 @@
 const API_URL = 'https://www.iios.fun/api/task';
+const USER_INFO_URL = 'https://www.iios.fun/api/user/info';
 const SITE_ORIGIN = 'https://www.iios.fun';
 const TOKEN_KEY = 'iios_token';
 const COOKIE_KEY = 'iios_cookie';
@@ -377,12 +378,32 @@ function parseSessions() {
   }).filter(item => item.token);
 }
 
-function formatResult(payload) {
+function appendResultDetail(summary, detail) {
+  const text = String(summary || '').trim();
+  return text ? text + '，' + detail : detail;
+}
+
+function formatResult(payload, options) {
+  const opts = options || {};
   const result = payload && payload.result ? payload.result : {};
-  if (typeof result.points !== 'undefined') return '签到成功，积分：' + result.points;
-  if (payload && payload.message) return payload.message;
-  if (result && result.message) return result.message;
-  return JSON.stringify(payload || {});
+  let summary;
+  if (opts.alreadyCheckedIn) {
+    summary = payloadMessage(payload) || '今日已签到';
+  } else if (typeof result.points !== 'undefined') {
+    summary = '签到成功，获得 ' + result.points + ' 积分';
+  } else if (payload && payload.message) {
+    summary = payload.message;
+  } else if (result && result.message) {
+    summary = result.message;
+  } else {
+    summary = JSON.stringify(payload || {});
+  }
+
+  if (opts.balance) {
+    if (opts.balance.ok) return appendResultDetail(summary, '当前积分余额：' + opts.balance.balance);
+    return appendResultDetail(summary, '积分余额查询失败');
+  }
+  return summary;
 }
 
 function payloadMessage(payload) {
@@ -439,11 +460,11 @@ function cachedSuccess(session) {
   return entry && typeof entry === 'object' ? entry : null;
 }
 
-function rememberSuccess(session, payload) {
+function rememberSuccess(session, payload, summary) {
   const cache = readSuccessCache();
   cache.accounts[sessionFingerprint(session)] = {
     label: String(session.label || ''),
-    summary: formatResult(payload),
+    summary: summary || formatResult(payload),
     timestamp: Date.now()
   };
   Env.write(SUCCESS_CACHE_KEY, JSON.stringify(cache));
@@ -521,7 +542,9 @@ function captureLoginHeaders() {
   Env.done({ headers });
 }
 
-function buildSignedRequest(session, encoded, timestamp) {
+function buildSignedRequest(session, encoded, timestamp, options) {
+  const opts = options || {};
+  const method = String(opts.method || 'POST').toUpperCase();
   const headers = {
     'Accept': 'application/json, text/plain, */*',
     'Accept-Language': 'zh-CN,zh;q=0.8',
@@ -534,7 +557,9 @@ function buildSignedRequest(session, encoded, timestamp) {
     'X-Timestamp': String(timestamp)
   };
   if (session.cookie) headers.Cookie = session.cookie;
-  return { url: API_URL, method: 'POST', headers, body: encoded.d, timeout: 120 };
+  const request = { url: opts.url || API_URL, method, headers, timeout: 120 };
+  if (method !== 'GET' && method !== 'HEAD') request.body = encoded.d;
+  return request;
 }
 
 function isCloudflareChallenge(response) {
@@ -542,6 +567,80 @@ function isCloudflareChallenge(response) {
   const body = String(response.body || '');
   return headers['cf-mitigated'] === 'challenge'
     || /<title>just a moment\.\.\.<\/title>|challenge-platform|turnstile/i.test(body);
+}
+
+async function decodeResponsePayload(response, runtime, config) {
+  const status = Number(response && response.status || 0);
+  const headers = normalizeHeaders(response && response.headers);
+  let payload = null;
+  let decodeError = null;
+  if (headers['x-signature']) {
+    try {
+      const decoded = await runtime.decode({
+        data: (response && response.body) || '',
+        headers,
+        status,
+        config
+      });
+      payload = parseJson(decoded && decoded.d);
+    } catch (err) {
+      decodeError = err;
+    }
+  } else {
+    payload = parseJson(response && response.body);
+  }
+  return { status, headers, payload, decodeError };
+}
+
+async function queryPointsBalance(session, runtime, request) {
+  try {
+    const timestamp = Date.now();
+    const config = {
+      baseURL: '/api',
+      url: '/user/info',
+      method: 'GET',
+      timeout: 120000,
+      toast: true,
+      showError: true,
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Timestamp': timestamp,
+        'Authorization': 'Basic ' + cleanToken(session.token)
+      }
+    };
+    const encoded = await runtime.encode(config);
+    const response = await request(buildSignedRequest(session, encoded, timestamp, {
+      url: USER_INFO_URL,
+      method: 'GET'
+    }));
+    const decoded = await decodeResponsePayload(response, runtime, config);
+
+    if (decoded.payload && decoded.payload.token) {
+      rememberRefreshedToken(session, decoded.payload.token);
+    }
+    if (decoded.status < 200 || decoded.status >= 300) {
+      return { ok: false, error: 'HTTP ' + (decoded.status || '未知状态') };
+    }
+    if (decoded.decodeError) {
+      return { ok: false, error: errorMessage(decoded.decodeError) };
+    }
+    if (!decoded.payload) {
+      return { ok: false, error: '响应不是合法 JSON' };
+    }
+
+    const result = decoded.payload.result || {};
+    const rawBalance = result.points;
+    if (rawBalance === null || typeof rawBalance === 'undefined' || String(rawBalance).trim() === '') {
+      return { ok: false, error: '响应缺少积分余额' };
+    }
+    const balance = Number(rawBalance);
+    if (!Number.isFinite(balance)) {
+      return { ok: false, error: '积分余额格式异常' };
+    }
+    return { ok: true, balance };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
 }
 
 async function checkinSession(session, dependencies) {
@@ -555,12 +654,14 @@ async function checkinSession(session, dependencies) {
   const effectiveSession = { ...session, token: effectiveToken };
   const previous = cachedSuccess(session);
   if (previous) {
+    const message = '本日此前已签到成功' + (previous.summary ? '：' + previous.summary : '');
     return {
       ok: true,
       label: session.label,
       alreadyCheckedIn: true,
       cached: true,
-      payload: { message: '本日此前已签到成功' + (previous.summary ? '：' + previous.summary : '') }
+      summary: message,
+      payload: { message }
     };
   }
 
@@ -583,30 +684,26 @@ async function checkinSession(session, dependencies) {
   const encoded = await runtime.encode(config);
   const request = deps.request || Env.request;
   const response = await request(buildSignedRequest(effectiveSession, encoded, timestamp));
-  const status = Number(response.status || 0);
-  const headers = normalizeHeaders(response.headers);
-  let payload = null;
-  let decodeError = null;
-  if (headers['x-signature']) {
-    try {
-      const decoded = await runtime.decode({
-        data: response.body || '',
-        headers,
-        status,
-        config
-      });
-      payload = parseJson(decoded && decoded.d);
-    } catch (err) {
-      decodeError = err;
-    }
-  } else {
-    payload = parseJson(response.body);
-  }
+  const decoded = await decodeResponsePayload(response, runtime, config);
+  const { status, headers, payload, decodeError } = decoded;
 
-  if (payload && payload.token) rememberRefreshedToken(session, payload.token);
+  if (payload && payload.token) {
+    rememberRefreshedToken(session, payload.token);
+    effectiveSession.token = cleanToken(payload.token) || effectiveSession.token;
+  }
   if (isAlreadyCheckedIn(payload)) {
-    rememberSuccess(session, payload);
-    return { ok: true, label: session.label, alreadyCheckedIn: true, payload };
+    const balance = await queryPointsBalance(effectiveSession, runtime, request);
+    const summary = formatResult(payload, { alreadyCheckedIn: true, balance });
+    rememberSuccess(session, payload, summary);
+    return {
+      ok: true,
+      label: session.label,
+      alreadyCheckedIn: true,
+      payload,
+      summary,
+      balance: balance.ok ? balance.balance : null,
+      balanceError: balance.ok ? '' : balance.error
+    };
   }
 
   if (status < 200 || status >= 300) {
@@ -629,8 +726,17 @@ async function checkinSession(session, dependencies) {
   if (decodeError) throw decodeError;
   if (!payload) return { ok: false, label: session.label, error: '响应解密后不是合法 JSON' };
   if (payload.message && !payload.result) return { ok: false, label: session.label, error: payload.message };
-  rememberSuccess(session, payload);
-  return { ok: true, label: session.label, payload };
+  const balance = await queryPointsBalance(effectiveSession, runtime, request);
+  const summary = formatResult(payload, { balance });
+  rememberSuccess(session, payload, summary);
+  return {
+    ok: true,
+    label: session.label,
+    payload,
+    summary,
+    balance: balance.ok ? balance.balance : null,
+    balanceError: balance.ok ? '' : balance.error
+  };
 }
 
 function finish(title, subTitle, message) {
@@ -657,7 +763,7 @@ async function main() {
   const okCount = results.filter(r => r.ok).length;
   const failCount = results.length - okCount;
   const lines = results.map(r => {
-    if (r.ok) return '✅ ' + r.label + ' ' + formatResult(r.payload);
+    if (r.ok) return '✅ ' + r.label + ' ' + (r.summary || formatResult(r.payload));
     return '❌ ' + r.label + ' ' + r.error;
   });
   finish('iios.fun', '签到完成 成功' + okCount + '/失败' + failCount, lines.join(String.fromCharCode(10)));
