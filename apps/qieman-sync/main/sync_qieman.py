@@ -1007,7 +1007,7 @@ def token_expiry_notification(
         return "NOTIFY_TOKEN_EXPIRY=1 且慢访问令牌已过期，请重新登录并更新"
     if days_left == 0:
         return "NOTIFY_TOKEN_EXPIRY=1 且慢访问令牌今天到期，请立即更新"
-    if days_left in {7, 3}:
+    if days_left in {7, 3, 1}:
         return f"NOTIFY_TOKEN_EXPIRY=1 且慢访问令牌将在 {days_left} 天后到期"
     return f"NOTIFY_TOKEN_EXPIRY=0 且慢访问令牌剩余 {days_left} 天"
 

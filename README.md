@@ -118,7 +118,9 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/qieman-group-s
 选择渠道；脚本不再读取通知 Token、渠道或接口地址变量，也不再自行调用通知
 HTTP API。
 成功通知正文由脚本的 `[BHP_VAR]` / `[BHP_JSON]` 输出经 Manifest 模板渲染，
-失败和超时规则一般会附带尾部任务日志。
+失败和超时规则一般会附带尾部任务日志。由于白虎 `1.8.0` 的飞书纯文本发送
+不显示 `title_template`，所有通知规则的 `content_template` 都以
+`{{task_name}}` 开头，确保飞书正文也能识别任务来源。
 
 - `qieman-sync` 的持仓同步主任务成功时发送 `{{summary}}`；独立的「且慢
   Token 到期提醒」任务仅在 `NOTIFY_TOKEN_EXPIRY=1` 时发送 `{{token_expiry}}`。

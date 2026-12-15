@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "banana-travelsim"
 name: "Banana Travel SIM 流量查询"
-version: "1.1.0"
+version: "1.1.1"
 author: "taotie6"
 category: "生活工具"
-last_commit: "2026-12-14T18:46:49+08:00"
+last_commit: "2026-12-15T15:39:19+08:00"
 template:
   - tag: "BananaTravelSim"
   - mise_languages: "node@23.11.1"
@@ -56,6 +56,7 @@ notifications:
       events: [task_success]
       title_template: Banana 流量查询完成
       content_template: |-
+        {{task_name}}
         {{banana_summary}}
 
         {{banana_report}}
@@ -66,6 +67,7 @@ notifications:
       events: [task_failed]
       title_template: Banana 流量查询失败
       content_template: |-
+        {{task_name}}
         {{banana_summary}}
 
         {{banana_report}}
@@ -76,7 +78,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: Banana 流量查询超时
-      content_template: '查询超时，请检查网络或 Banana 接口状态。'
+      content_template: |-
+        {{task_name}}
+        查询超时，请检查网络或 Banana 接口状态。
       enable_log: true
       log_limit: 600
 sync_rules:

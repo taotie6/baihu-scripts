@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "muse-checkin"
 name: "Muse 工作台每日签到"
-version: "1.3.0"
+version: "1.3.1"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-12-14T18:46:49+08:00"
+last_commit: "2026-12-15T15:39:19+08:00"
 template:
   - tag: "MuseCheckin"
   - mise_languages: "python@3.12.11"
@@ -59,14 +59,18 @@ notifications:
       slot: default
       events: [task_success]
       title_template: Muse 每日签到完成
-      content_template: '{{summary}}'
+      content_template: |-
+        {{task_name}}
+        {{summary}}
       enable_log: false
     - id: daily-checkin-failed
       task_id: daily-checkin
       slot: default
       events: [task_failed]
       title_template: Muse 每日签到失败
-      content_template: '签到执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        签到执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: daily-checkin-timeout
@@ -74,7 +78,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: Muse 每日签到超时
-      content_template: '签到任务执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        签到任务执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
     - id: monitor-alert
@@ -85,14 +91,18 @@ notifications:
         field: log
         regex: '(?m)^NOTIFY_MUSE=1(\s|$)'
       title_template: Muse 积分与登录态提醒
-      content_template: '{{muse_message}}'
+      content_template: |-
+        {{task_name}}
+        {{muse_message}}
       enable_log: false
     - id: monitor-failed
       task_id: monitor-cookie-and-credits
       slot: default
       events: [task_failed]
       title_template: Muse 检测任务失败
-      content_template: 'Token 检测任务执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        Token 检测任务执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: monitor-timeout
@@ -100,7 +110,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: Muse 检测任务超时
-      content_template: 'Token 检测任务执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        Token 检测任务执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
 sync_rules:

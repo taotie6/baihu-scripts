@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "workbuddy-checkin"
 name: "WorkBuddy 每日积分"
-version: "1.2.0"
+version: "1.2.1"
 author: "taotie6"
 category: "福利签到"
-last_commit: "2026-12-14T18:46:49+08:00"
+last_commit: "2026-12-15T15:39:19+08:00"
 template:
   - tag: "WorkBuddyCheckin"
   - mise_languages: "python@3.12.11"
@@ -63,14 +63,18 @@ notifications:
       slot: default
       events: [task_success]
       title_template: WorkBuddy 每日积分领取完成
-      content_template: '{{summary}}'
+      content_template: |-
+        {{task_name}}
+        {{summary}}
       enable_log: false
     - id: daily-checkin-failed
       task_id: daily-checkin
       slot: default
       events: [task_failed]
       title_template: WorkBuddy 每日积分领取失败
-      content_template: '执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: daily-checkin-timeout
@@ -78,7 +82,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: WorkBuddy 每日积分领取超时
-      content_template: '任务执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        任务执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
 sync_rules:

@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "qieman-sync"
 name: "且慢顾投计划同步"
-version: "1.5.0"
+version: "1.5.1"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-12-14T18:46:49+08:00"
+last_commit: "2026-12-15T15:39:19+08:00"
 template:
   - tag: "QiemanSync"
   - mise_languages: "python@3.12.11"
@@ -101,6 +101,7 @@ notifications:
       events: [task_success]
       title_template: 且慢顾投计划同步完成
       content_template: |-
+        {{task_name}}
         {{summary}}
       enable_log: false
     - id: sync-qieman-failed
@@ -108,7 +109,9 @@ notifications:
       slot: default
       events: [task_failed]
       title_template: 且慢顾投计划同步失败
-      content_template: '计划同步执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        计划同步执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: sync-qieman-timeout
@@ -116,7 +119,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: 且慢顾投计划同步超时
-      content_template: '计划同步执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        计划同步执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
     - id: token-expiry-alert
@@ -127,14 +132,18 @@ notifications:
         field: log
         regex: '(?m)^NOTIFY_TOKEN_EXPIRY=1(\s|$)'
       title_template: 且慢 Token 到期提醒
-      content_template: '{{token_expiry}}'
+      content_template: |-
+        {{task_name}}
+        {{token_expiry}}
       enable_log: false
     - id: token-expiry-check-failed
       task_id: check-qieman-token-expiry
       slot: default
       events: [task_failed]
       title_template: 且慢 Token 检查失败
-      content_template: 'Token 到期检查执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        Token 到期检查执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: token-expiry-check-timeout
@@ -142,7 +151,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: 且慢 Token 检查超时
-      content_template: 'Token 到期检查执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        Token 到期检查执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
 sync_rules:
@@ -170,7 +181,7 @@ sync_rules:
 scenarios:
   - id: "notify-only"
     name: "数据整理"
-    description: "工作日 20:30 整理数据并发送摘要，每天 09:00 检查 Token；仅在 7/3 天或当天到期、已过期、格式异常时提醒。"
+    description: "工作日 20:30 整理数据并发送摘要，每天 09:00 检查 Token；仅在 7/3/1 天或当天到期、已过期、格式异常时提醒。"
     default: true
     task_presets:
       sync-qieman:

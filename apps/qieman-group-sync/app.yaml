@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "qieman-group-sync"
 name: "且慢小组帖子归档"
-version: "1.6.0"
+version: "1.6.1"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-12-14T18:46:49+08:00"
+last_commit: "2026-12-15T15:39:19+08:00"
 template:
   - tag: "QiemanGroupSync"
   - mise_languages: "python@3.12.11"
@@ -126,14 +126,18 @@ notifications:
         field: log
         regex: '(?m)^NOTIFY_POSTS=1(\s|$)'
       title_template: 且慢小组有新帖
-      content_template: '{{summary}}'
+      content_template: |-
+        {{task_name}}
+        {{summary}}
       enable_log: false
     - id: sync-group-posts-failed
       task_id: sync-group-posts
       slot: default
       events: [task_failed]
       title_template: 且慢小组归档失败
-      content_template: '小组帖子归档执行失败，请查看任务日志。'
+      content_template: |-
+        {{task_name}}
+        小组帖子归档执行失败，请查看任务日志。
       enable_log: true
       log_limit: 1200
     - id: sync-group-posts-timeout
@@ -141,7 +145,9 @@ notifications:
       slot: default
       events: [task_timeout]
       title_template: 且慢小组归档超时
-      content_template: '小组帖子归档执行超时，请检查网络或接口状态。'
+      content_template: |-
+        {{task_name}}
+        小组帖子归档执行超时，请检查网络或接口状态。
       enable_log: true
       log_limit: 600
 sync_rules:

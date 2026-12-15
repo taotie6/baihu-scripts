@@ -328,14 +328,13 @@ class FeishuClientErrorTest(unittest.TestCase):
 
 
 class TokenExpiryReminderTest(unittest.TestCase):
-    def test_notifies_exactly_seven_and_three_days_before_expiry(self) -> None:
+    def test_notifies_seven_three_and_one_days_before_expiry(self) -> None:
         timezone = QIEMAN.ZoneInfo("Asia/Shanghai")
         now = QIEMAN.datetime(2026, 11, 26, 9, 0, tzinfo=timezone)
-        for days in (7, 3):
-            expires_at = (
-                QIEMAN.datetime(2026, 12, 3, 12, 0, tzinfo=timezone)
-                if days == 7
-                else QIEMAN.datetime(2026, 11, 29, 12, 0, tzinfo=timezone)
+        expiry_dates = {7: (12, 3), 3: (11, 29), 1: (11, 27)}
+        for days, (month, day) in expiry_dates.items():
+            expires_at = QIEMAN.datetime(
+                2026, month, day, 12, 0, tzinfo=timezone
             )
             line = QIEMAN.token_expiry_notification(
                 make_token(expires_at.timestamp()), now=now

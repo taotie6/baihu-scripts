@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("build_all", ROOT / "build-all.py")
@@ -86,6 +88,23 @@ class ManifestSourceTests(unittest.TestCase):
         )
 
         self.assertEqual(metadata["id"], "example")
+
+
+class ManifestNotificationTests(unittest.TestCase):
+    def test_all_notification_content_templates_start_with_task_name(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        checked = 0
+        for manifest in sorted((root / "apps").glob("*/app.yaml")):
+            document = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+            rules = (document.get("notifications") or {}).get("rules") or []
+            for rule in rules:
+                checked += 1
+                content = rule.get("content_template") or ""
+                self.assertTrue(
+                    content.startswith("{{task_name}}\n"),
+                    f"{manifest}:{rule.get('id')} content_template 必须以 task_name 开头",
+                )
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":
