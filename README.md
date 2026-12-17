@@ -29,6 +29,7 @@
 | [qoder-global-checkin](apps/qoder-global-checkin/) | Qoder 国际版用量汇总与活动权益领取 | [app.yaml](apps/qoder-global-checkin/app.yaml) |
 | [trae-cn-checkin](apps/trae-cn-checkin/) | Trae CN / TRAE SOLO CN 每日签到 | [app.yaml](apps/trae-cn-checkin/app.yaml) |
 | [workbuddy-checkin](apps/workbuddy-checkin/) | WorkBuddy 每日积分领取，支持加密登录态与多账号 | [app.yaml](apps/workbuddy-checkin/app.yaml) |
+| [yeemagine-checkin](apps/yeemagine-checkin/) | YeeMagine Bearer Token 每日签到与 Credit 余额通知 | [app.yaml](apps/yeemagine-checkin/app.yaml) |
 
 iios.fun 远程 Manifest：
 
@@ -132,6 +133,7 @@ HTTP API。
   新帖归档提醒和失败、超时告警均由 Manifest 规则处理。
 - `qieman-valuation` 的估值摘要、飞书同步摘要以及失败、超时告警统一由
   Manifest 规则发送，无需额外脚本通知变量。
+- `yeemagine-checkin` 的成功通知包含签到结果和最新 Credit 余额。
 
 `qieman-group-sync` 每天 21:30 归档且慢小组（`QIEMAN_GROUPS` 可配多个）帖子：
 文件通道默认开启，配置 `FEISHU_APP_ID`、`FEISHU_APP_SECRET`、

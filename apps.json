@@ -1,10 +1,10 @@
 {
   "version": "v1",
   "branch": "main",
-  "generated_at": "2026-12-15T15:29:39Z",
-  "generated_at_utc8": "2026-12-15 23:29:39",
-  "build_time": "2026-12-15 23:29:39",
-  "total_apps": 13,
+  "generated_at": "2026-12-17T06:00:00Z",
+  "generated_at_utc8": "2026-12-17 14:00:00",
+  "build_time": "2026-12-17 14:00:00",
+  "total_apps": 14,
   "apps": [
     {
       "spec_version": "v1",
@@ -1402,6 +1402,89 @@
       "manifest_raw": "spec_version: \"v1\"\nid: \"workbuddy-checkin\"\nname: \"WorkBuddy 每日积分\"\nversion: \"1.2.1\"\nauthor: \"taotie6\"\ncategory: \"福利签到\"\nlast_commit: \"2026-12-15T15:39:19+08:00\"\ntemplate:\n  - tag: \"WorkBuddyCheckin\"\n  - mise_languages: \"python@3.12.11\"\ndescription: \"WorkBuddy 每日积分自动领取，支持导入单个或多个登录态及 5.6.0+ 加密登录态。\"\nhomepage: \"https://copilot.tencent.com\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 35 8 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/workbuddy-checkin/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- python -c\n    \"import requests; from Crypto.Cipher import AES\"\n    && mise exec {mise_languages} -- python -m py_compile\n    \"{app_dir}/repo/apps/workbuddy-checkin/main/checkin.py\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- python -m pip install -r \"{app_dir}/repo/apps/workbuddy-checkin/main/requirements.txt\"\n    mise exec {mise_languages} -- python -m py_compile \"{app_dir}/repo/apps/workbuddy-checkin/main/checkin.py\"\nenv_schema:\n  - key: \"WORKBUDDY_SESSIONS\"\n    label: \"WorkBuddy 登录态 JSON\"\n    type: \"secret\"\n    required: false\n    description: \"粘贴一个完整 .info JSON 对象；多账号请填写由多个完整对象组成的 JSON 数组。\"\n    placeholder: '{\"account\":{\"uid\":\"...\"},\"auth\":{\"accessToken\":\"$wbEncrypted:...\",\"expiresAt\":...}}'\n  - key: \"WORKBUDDY_AUTH_DIR\"\n    label: \"登录态挂载目录\"\n    type: \"string\"\n    required: false\n    description: \"可选；白虎主机中包含 *.info 文件的已挂载目录。通常直接使用上方机密变量即可。\"\nnotifications:\n  schema_version: 1\n  slots:\n    - id: default\n      label: 默认通知渠道\n      required: true\n  rules:\n    - id: daily-checkin-success\n      task_id: daily-checkin\n      slot: default\n      events: [task_success]\n      title_template: WorkBuddy 每日积分领取完成\n      content_template: |-\n        {{task_name}}\n        {{summary}}\n      enable_log: false\n    - id: daily-checkin-failed\n      task_id: daily-checkin\n      slot: default\n      events: [task_failed]\n      title_template: WorkBuddy 每日积分领取失败\n      content_template: |-\n        {{task_name}}\n        执行失败，请查看任务日志。\n      enable_log: true\n      log_limit: 1200\n    - id: daily-checkin-timeout\n      task_id: daily-checkin\n      slot: default\n      events: [task_timeout]\n      title_template: WorkBuddy 每日积分领取超时\n      content_template: |-\n        {{task_name}}\n        任务执行超时，请检查网络或接口状态。\n      enable_log: true\n      log_limit: 600\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/workbuddy-checkin/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"daily-checkin\"\n      name: \"WorkBuddy 每日积分\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"python checkin.py\"\n      default_cron: \"0 35 8 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日领取\"\n    description: \"每天 08:35 执行，随机延迟最多 5 分钟。\"\n    default: true\n    task_presets:\n      daily-checkin:\n        enabled: true\n        cron: \"0 35 8 * * *\"\n",
       "manifest_url": "https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/workbuddy-checkin/app.yaml",
       "updated_at": "2026-12-15 15:39:19"
+    },
+    {
+      "spec_version": "v1",
+      "id": "yeemagine-checkin",
+      "name": "YeeMagine 每日签到",
+      "version": "0.1.0",
+      "author": "taotie6",
+      "category": "福利签到",
+      "last_commit": "2026-12-17T14:00:00+08:00",
+      "description": "YeeMagine 使用 Bearer Token 每日签到，查询 Credit 余额并通过白虎通知。",
+      "homepage": "https://demo.yeelo.fun",
+      "build_opts": {
+        "force_setup": false,
+        "skip_setup": false,
+        "skip_sync": false,
+        "overwrite_env": false,
+        "overwrite_task": true
+      },
+      "schedule_opts": {
+        "schedule": "0 35 8 * * *",
+        "random_range": 300,
+        "timeout": 5,
+        "retry_count": 1,
+        "retry_interval": 60
+      },
+      "template": [
+        {
+          "tag": "YeeMagineCheckin"
+        },
+        {
+          "mise_languages": "python@3.12.11"
+        }
+      ],
+      "tasks": [
+        {
+          "id": "daily-checkin",
+          "name": "YeeMagine 每日签到",
+          "source": "repo",
+          "language": "{mise_languages}",
+          "command": "python checkin.py",
+          "default_cron": "0 35 8 * * *",
+          "enabled": true
+        }
+      ],
+      "tasks_count": 1,
+      "env_schema": [
+        {
+          "key": "YEEMAGINE_TOKENS",
+          "label": "YeeMagine Token",
+          "type": "secret",
+          "required": true,
+          "description": "粘贴 localStorage 中的 token；多账号可填写 JSON 数组，支持 token/label 字段。",
+          "placeholder": "eyJ... 或 [{\"label\":\"账号1\",\"token\":\"eyJ...\"}]"
+        },
+        {
+          "key": "YEEMAGINE_BASE_URL",
+          "label": "YeeMagine 地址",
+          "type": "string",
+          "required": false,
+          "default": "https://demo.yeelo.fun",
+          "description": "可选；默认使用 demo.yeelo.fun。"
+        }
+      ],
+      "scenarios": [
+        {
+          "id": "standard",
+          "name": "每日签到",
+          "description": "每天 08:35 执行，随机延迟最多 5 分钟。",
+          "default": true,
+          "task_presets": {
+            "daily-checkin": {
+              "enabled": true,
+              "cron": "0 35 8 * * *"
+            }
+          }
+        }
+      ],
+      "scenarios_count": 1,
+      "app_dir": "yeemagine-checkin",
+      "manifest_path": "apps/yeemagine-checkin/app.yaml",
+      "manifest_raw": "spec_version: \"v1\"\nid: \"yeemagine-checkin\"\nname: \"YeeMagine 每日签到\"\nversion: \"0.1.0\"\nauthor: \"taotie6\"\ncategory: \"福利签到\"\nlast_commit: \"2026-12-17T14:00:00+08:00\"\ntemplate:\n  - tag: \"YeeMagineCheckin\"\n  - mise_languages: \"python@3.12.11\"\ndescription: \"YeeMagine 使用 Bearer Token 每日签到，查询 Credit 余额并通过白虎通知。\"\nhomepage: \"https://demo.yeelo.fun\"\nbuild_opts:\n  force_setup: false\n  skip_setup: false\n  skip_sync: false\n  overwrite_env: false\n  overwrite_task: true\nschedule_opts:\n  schedule: \"0 35 8 * * *\"\n  random_range: 300\n  timeout: 5\n  retry_count: 1\n  retry_interval: 60\nsources:\n  - id: \"repo\"\n    source_type: \"git\"\n    source_url: \"https://github.com/taotie6/baihu-scripts.git\"\n    branch: \"main\"\n    path: \"apps/yeemagine-checkin/main\"\n    target_path: \"repo\"\nsetup:\n  check: >-\n    mise exec {mise_languages} -- python -c\n    \"import requests\"\n    && mise exec {mise_languages} -- python -m py_compile\n    \"{app_dir}/repo/apps/yeemagine-checkin/main/checkin.py\"\n  install: |\n    mise install {mise_languages}\n    mise exec {mise_languages} -- python -m pip install -r \"{app_dir}/repo/apps/yeemagine-checkin/main/requirements.txt\"\n    mise exec {mise_languages} -- python -m py_compile \"{app_dir}/repo/apps/yeemagine-checkin/main/checkin.py\"\nenv_schema:\n  - key: \"YEEMAGINE_TOKENS\"\n    label: \"YeeMagine Token\"\n    type: \"secret\"\n    required: true\n    description: \"粘贴 localStorage 中的 token；多账号可填写 JSON 数组，支持 token/label 字段。\"\n    placeholder: \"eyJ... 或 [{\\\"label\\\":\\\"账号1\\\",\\\"token\\\":\\\"eyJ...\\\"}]\"\n  - key: \"YEEMAGINE_BASE_URL\"\n    label: \"YeeMagine 地址\"\n    type: \"string\"\n    required: false\n    default: \"https://demo.yeelo.fun\"\n    description: \"可选；默认使用 demo.yeelo.fun。\"\nnotifications:\n  schema_version: 1\n  slots:\n    - id: default\n      label: 默认通知渠道\n      required: true\n  rules:\n    - id: daily-checkin-success\n      task_id: daily-checkin\n      slot: default\n      events: [task_success]\n      title_template: YeeMagine 签到完成\n      content_template: |-\n        {{task_name}}\n        {{summary}}\n      enable_log: false\n    - id: daily-checkin-failed\n      task_id: daily-checkin\n      slot: default\n      events: [task_failed]\n      title_template: YeeMagine 签到失败\n      content_template: |-\n        {{task_name}}\n        执行失败，请查看任务日志。\n      enable_log: true\n      log_limit: 1200\n    - id: daily-checkin-timeout\n      task_id: daily-checkin\n      slot: default\n      events: [task_timeout]\n      title_template: YeeMagine 签到超时\n      content_template: |-\n        {{task_name}}\n        任务执行超时，请检查网络或接口状态。\n      enable_log: true\n      log_limit: 600\nsync_rules:\n  defaults:\n    timeout: 5\n    retry_count: 1\n    retry_interval: 60\n    work_dir: \"{app_dir}/repo/apps/yeemagine-checkin/main\"\n    language: \"{mise_languages}\"\n  tasks:\n    - id: \"daily-checkin\"\n      name: \"YeeMagine 每日签到\"\n      source: \"repo\"\n      language: \"{mise_languages}\"\n      command: \"python checkin.py\"\n      default_cron: \"0 35 8 * * *\"\n      enabled: true\nscenarios:\n  - id: \"standard\"\n    name: \"每日签到\"\n    description: \"每天 08:35 执行，随机延迟最多 5 分钟。\"\n    default: true\n    task_presets:\n      daily-checkin:\n        enabled: true\n        cron: \"0 35 8 * * *\"\n",
+      "manifest_url": "https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/yeemagine-checkin/app.yaml",
+      "updated_at": "2026-12-17 14:00:00"
     }
   ]
 }
