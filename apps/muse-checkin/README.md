@@ -6,6 +6,7 @@
 - 自动查询今日签到状态，已签到时不重复提交
 - 服务端返回“今天已经签到过了”时按幂等成功处理
 - 独立任务检测 Cookie/Token 是否有效，并在积分超过 100 时提醒
+- 元旦活动期间自动领取「元旦限定奖励」，每人一次，已领取时幂等跳过
 - Cookie 失效、限流和服务异常均有明确日志
 - Cookie 不会写入日志或仓库，服务端异常回显也会被脱敏
 
@@ -19,6 +20,8 @@ https://raw.githubusercontent.com/taotie6/baihu-scripts/main/apps/muse-checkin/a
 
 默认每天 `08:10` 执行签到（Cron `0 10 8 * * *`，最多随机延迟 5 分钟），
 每天 `09:00` 执行 Token 检测与积分提醒（Cron `0 0 9 * * *`）。
+元旦活动任务在每年 `1 月 1 日–7 日 08:15` 执行（Cron `0 15 8 1-7 1 *`），
+仅当服务端返回标题为「元旦限定奖励」且状态为 `active` 时领取。
 
 ## 获取 Cookie
 
@@ -66,6 +69,7 @@ NOTIFY_MUSE=1 积分查询失败：HTTP 500 请求失败
 
 - `main/checkin.py`：签到入口与 HTTP 请求逻辑。
 - `main/monitor.py`：Cookie/Token 检测、积分读取与提醒门控。
+- `main/campaign.py`：元旦限定奖励任务入口；活动 ID 从 `/api/overview` 动态读取。
 - `test/test_checkin.py`：Cookie 规范化、签到状态、幂等、重试和脱敏测试。
 - `test/test_monitor.py`：Token 检测、积分阈值和提醒标记测试。
 

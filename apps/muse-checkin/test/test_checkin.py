@@ -163,5 +163,110 @@ class CheckinTests(unittest.TestCase):
         self.assertIn("[REDACTED]", output)
 
 
+class CampaignTests(unittest.TestCase):
+    def client(self, responses: list[FakeResponse]) -> tuple[Any, FakeSession, list[str]]:
+        session = FakeSession(responses)
+        logs: list[str] = []
+        client = MODULE.MuseClient(
+            "__Host-muse_sid=test-cookie-value",
+            session=session,
+            log_fn=logs.append,
+            sleep_fn=lambda _seconds: None,
+        )
+        return client, session, logs
+
+    def test_active_new_year_campaign_claims_and_reports_reward(self) -> None:
+        client, session, logs = self.client(
+            [
+                FakeResponse(200, {"user": {"id": 1}}),
+                FakeResponse(
+                    200,
+                    {
+                        "campaign": {
+                            "id": "new-year-2027",
+                            "title": "元旦限定奖励",
+                            "state": "active",
+                        }
+                    },
+                ),
+                FakeResponse(200, {"reward": 888}),
+                FakeResponse(200, {"balance": 888}),
+            ]
+        )
+
+        self.assertTrue(MODULE.run_new_year_campaign(client, logs.append))
+        self.assertEqual(
+            [call["method"] for call in session.calls], ["GET", "GET", "POST", "GET"]
+        )
+        self.assertEqual(
+            session.calls[2]["url"],
+            "https://muse.hmgpro.shop/api/credits/campaigns/new-year-2027/claim",
+        )
+        self.assertIn("领取成功，获得积分：888", "\n".join(logs))
+
+    def test_upcoming_campaign_does_not_post(self) -> None:
+        client, session, logs = self.client(
+            [
+                FakeResponse(200, {"user": {"id": 1}}),
+                FakeResponse(
+                    200,
+                    {
+                        "campaign": {
+                            "id": "new-year-2027",
+                            "title": "元旦限定奖励",
+                            "state": "upcoming",
+                        }
+                    },
+                ),
+            ]
+        )
+
+        self.assertTrue(MODULE.run_new_year_campaign(client, logs.append))
+        self.assertEqual([call["method"] for call in session.calls], ["GET", "GET"])
+        self.assertIn("当前状态：upcoming，跳过", "\n".join(logs))
+
+    def test_already_claimed_is_success_without_post(self) -> None:
+        client, session, logs = self.client(
+            [
+                FakeResponse(200, {"user": {"id": 1}}),
+                FakeResponse(
+                    200,
+                    {
+                        "campaign": {
+                            "id": "new-year-2027",
+                            "title": "元旦限定奖励",
+                            "state": "claimed",
+                        }
+                    },
+                ),
+            ]
+        )
+
+        self.assertTrue(MODULE.run_new_year_campaign(client, logs.append))
+        self.assertEqual([call["method"] for call in session.calls], ["GET", "GET"])
+        self.assertIn("已领取，跳过", "\n".join(logs))
+
+    def test_other_campaign_is_ignored(self) -> None:
+        client, session, logs = self.client(
+            [
+                FakeResponse(200, {"user": {"id": 1}}),
+                FakeResponse(
+                    200,
+                    {
+                        "campaign": {
+                            "id": "other",
+                            "title": "其他活动",
+                            "state": "active",
+                        }
+                    },
+                ),
+            ]
+        )
+
+        self.assertTrue(MODULE.run_new_year_campaign(client, logs.append))
+        self.assertEqual([call["method"] for call in session.calls], ["GET", "GET"])
+        self.assertIn("未发现元旦限定奖励，跳过", "\n".join(logs))
+
+
 if __name__ == "__main__":
     unittest.main()

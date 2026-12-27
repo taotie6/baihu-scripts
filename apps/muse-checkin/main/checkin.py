@@ -10,6 +10,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 import requests
 
@@ -20,6 +21,7 @@ BASE_DIR = Path(__file__).resolve().parent
 LOG_FILE = BASE_DIR / "checkin.log"
 RETRYABLE_STATUS = frozenset({429})
 MAX_ATTEMPTS = 3
+NEW_YEAR_CAMPAIGN_TITLE = "元旦限定奖励"
 
 
 def log(message: str) -> None:
@@ -91,6 +93,20 @@ def _is_already_checked(message: str) -> bool:
             "已签到",
             "already checked",
             "already signed",
+        )
+    )
+
+
+def _is_already_claimed(message: str) -> bool:
+    normalized = message.casefold()
+    return any(
+        marker in normalized
+        for marker in (
+            "已领取",
+            "已经领取",
+            "已获得",
+            "already claimed",
+            "already received",
         )
     )
 
@@ -212,6 +228,12 @@ class MuseClient:
     def get_overview(self) -> dict[str, Any]:
         return self._request("GET", "/overview")
 
+    def claim_campaign(self, campaign_id: str) -> dict[str, Any]:
+        if not campaign_id.strip():
+            raise MuseFormatError("活动 ID 不能为空")
+        encoded_id = quote(campaign_id, safe="")
+        return self._request("POST", f"/credits/campaigns/{encoded_id}/claim")
+
 
 def checked_today(status: dict[str, Any]) -> bool:
     checked = status.get("checked")
@@ -231,6 +253,17 @@ def session_authenticated(session: dict[str, Any]) -> bool:
     """即使接口返回 200，也必须包含非空 user 才算登录成功。"""
     user = session.get("user")
     return isinstance(user, dict) and bool(user)
+
+
+def _new_year_campaign(overview: dict[str, Any]) -> dict[str, Any] | None:
+    campaign = overview.get("campaign")
+    if campaign is None:
+        return None
+    if not isinstance(campaign, dict):
+        raise MuseFormatError("活动信息返回格式异常")
+    if campaign.get("title") != NEW_YEAR_CAMPAIGN_TITLE:
+        return None
+    return campaign
 
 
 def _log_overview(client: MuseClient, log_fn: Callable[[str], None]) -> None:
@@ -329,6 +362,95 @@ def run_checkin(
         log_fn(f"[Muse] 签到成功，获得积分：{result.get('reward')}")
     else:
         log_fn("[Muse] 签到成功")
+
+    _log_overview(client, log_fn)
+    return True
+
+
+def run_new_year_campaign(
+    client: MuseClient,
+    log_fn: Callable[[str], None] = log,
+) -> bool:
+    """在活动开放期间领取元旦限定奖励；未开放或已领取均视为幂等成功。"""
+    try:
+        session = client.validate_session()
+    except MuseApiError as error:
+        if _auth_error(error):
+            log_fn(
+                "[Muse] ERROR: Cookie 无效或已过期，"
+                f"请重新获取 {COOKIE_NAME} 后更新 MUSE_COOKIE"
+            )
+        else:
+            log_fn(f"[Muse] ERROR: 登录态校验失败：{client._safe(error)}")
+        return False
+    except MuseError as error:
+        log_fn(f"[Muse] ERROR: 登录态校验失败：{client._safe(error)}")
+        return False
+
+    if not session_authenticated(session):
+        log_fn(
+            "[Muse] ERROR: Cookie 无效或已过期，"
+            f"请重新获取 {COOKIE_NAME} 后更新 MUSE_COOKIE"
+        )
+        return False
+
+    try:
+        overview = client.get_overview()
+        campaign = _new_year_campaign(overview)
+    except MuseApiError as error:
+        if _auth_error(error):
+            log_fn(
+                "[Muse] ERROR: Cookie 无效或已过期，"
+                f"请重新获取 {COOKIE_NAME} 后更新 MUSE_COOKIE"
+            )
+        else:
+            log_fn(f"[Muse] ERROR: 查询元旦活动失败：{client._safe(error)}")
+        return False
+    except MuseError as error:
+        log_fn(f"[Muse] ERROR: 查询元旦活动失败：{client._safe(error)}")
+        return False
+
+    if campaign is None:
+        log_fn(f"[Muse] 未发现{NEW_YEAR_CAMPAIGN_TITLE}，跳过")
+        return True
+
+    state = campaign.get("state")
+    if state == "claimed":
+        log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}已领取，跳过")
+        return True
+    if state != "active":
+        log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}当前状态：{state or '未知'}，跳过")
+        return True
+
+    campaign_id = campaign.get("id")
+    if not isinstance(campaign_id, str) or not campaign_id.strip():
+        log_fn(f"[Muse] ERROR: {NEW_YEAR_CAMPAIGN_TITLE}缺少有效活动 ID")
+        return False
+
+    try:
+        result = client.claim_campaign(campaign_id)
+    except MuseApiError as error:
+        if error.status in (400, 409) and _is_already_claimed(error.message):
+            log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}已领取（服务端返回已领取）")
+            return True
+        if _auth_error(error):
+            log_fn(
+                "[Muse] ERROR: Cookie 无效或已过期，"
+                f"请重新获取 {COOKIE_NAME} 后更新 MUSE_COOKIE"
+            )
+        else:
+            log_fn(f"[Muse] ERROR: 元旦活动领取失败：{client._safe(error)}")
+        return False
+    except MuseError as error:
+        log_fn(f"[Muse] ERROR: 元旦活动领取失败：{client._safe(error)}")
+        return False
+
+    if _is_already_claimed(str(result.get("error") or result.get("message") or "")):
+        log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}已领取（服务端返回已领取）")
+    elif result.get("reward") is not None:
+        log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}领取成功，获得积分：{result.get('reward')}")
+    else:
+        log_fn(f"[Muse] {NEW_YEAR_CAMPAIGN_TITLE}领取成功")
 
     _log_overview(client, log_fn)
     return True
