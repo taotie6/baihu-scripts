@@ -300,6 +300,28 @@ def render_alert(
     return "\n".join(lines)
 
 
+def render_alert_markdown(
+    adjustments: list[dict[str, Any]], target_date: str, *, now_ms: int | None = None
+) -> str:
+    if not adjustments:
+        return f"今日（{target_date}）无调仓更新。"
+    lines = [f"**今日（{target_date}）调仓提醒**"]
+    for adjustment in adjustments:
+        deadline = deadline_text(adjustment, now_ms)
+        lines.append("")
+        lines.append(f"**#{adjustment['adjustment_id']} {adjustment['comment']}**")
+        lines.append("")
+        lines.append(f"- **涉及计划**：{'、'.join(adjustment['plans'])}")
+        if deadline:
+            lines.append(f"- **跟车状态**：{deadline}")
+        orders = render_orders(adjustment)
+        if orders:
+            lines.append(f"- **调仓明细**：{orders}")
+        if adjustment["url"]:
+            lines.append(f"- **公告**：[查看公告]({adjustment['url']})")
+    return "\n".join(lines)
+
+
 def compact_summary(
     adjustments: list[dict[str, Any]], *, now_ms: int | None = None
 ) -> str:
@@ -394,11 +416,20 @@ def main() -> int:
         log(f"ERROR: {exc}", error=True)
         return 1
 
-    alert = render_alert(adjustments, target_date)
+    now_ms = int(time.time() * 1000)
+    alert = render_alert(adjustments, target_date, now_ms=now_ms)
+    summary_markdown = render_alert_markdown(
+        adjustments, target_date, now_ms=now_ms
+    )
     log("\n" + alert)
-    print(render_marker(adjustments), flush=True)
+    print(render_marker(adjustments, now_ms=now_ms), flush=True)
     print(
-        f"[BHP_VAR] summary={compact_summary(adjustments) if adjustments else '今日无调仓更新'}",
+        f"[BHP_VAR] summary={compact_summary(adjustments, now_ms=now_ms) if adjustments else '今日无调仓更新'}",
+        flush=True,
+    )
+    print(
+        "[BHP_JSON] "
+        + json.dumps({"summary_markdown": summary_markdown}, ensure_ascii=False),
         flush=True,
     )
     if args.json:

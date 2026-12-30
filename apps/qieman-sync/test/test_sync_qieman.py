@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import os
 import sys
 import unittest
@@ -292,6 +293,31 @@ class OrganisePlanTest(unittest.TestCase):
         self.assertIn("飞书：未配置，已跳过", content)
         self.assertIn("异常：计划 B：请求失败", content)
 
+    def test_markdown_plan_uses_feishu_rich_text(self) -> None:
+        report = QIEMAN.organise_plan(
+            "LONG_WIN", "测试计划", self.composition, self.history, history_limit=1
+        )
+        markdown = QIEMAN.render_plan_markdown(report)
+        self.assertIn("**测试计划（LONG_WIN）**", markdown)
+        self.assertIn("**持仓**：1 只 · **已投入**：10 份", markdown)
+        self.assertIn("**配置**：A股 60.00%", markdown)
+        self.assertIn("**前五持仓**", markdown)
+        self.assertIn("- 基金一 40.00%", markdown)
+        trade_date = QIEMAN.format_date(1760000000000)
+        self.assertIn(f"- **{trade_date} #9**：买入基金一 1份@1.2", markdown)
+
+    def test_markdown_task_summary_joins_plans_and_failures(self) -> None:
+        report = QIEMAN.organise_plan(
+            "LONG_WIN", "测试计划", self.composition, self.history, history_limit=1
+        )
+        content = QIEMAN.render_task_summary_markdown(
+            [report, report], "未配置，已跳过", ["计划 B：请求失败"]
+        )
+        self.assertEqual(content.count("**测试计划（LONG_WIN）**"), 2)
+        self.assertNotIn("---", content)
+        self.assertIn("**飞书**：未配置，已跳过", content)
+        self.assertIn("**异常**\n\n- 计划 B：请求失败", content)
+
 
 class PlanOverviewFieldsTest(unittest.TestCase):
     def test_decimal_percentages_and_all_fields_are_written(self) -> None:
@@ -549,11 +575,20 @@ class MainExitStatusTest(unittest.TestCase):
                 ), \
                 patch.object(QIEMAN, "sync_feishu", return_value="未配置，已跳过"), \
                 patch.object(QIEMAN, "render_task_summary", return_value="测试摘要"), \
+                patch.object(
+                    QIEMAN, "render_task_summary_markdown", return_value="**测试摘要**"
+                ), \
                 redirect_stdout(output):
             result = QIEMAN.main()
 
         self.assertEqual(result, 0)
-        self.assertIn('[BHP_JSON] {"summary": "测试摘要"}', output.getvalue())
+        payload = None
+        for line in output.getvalue().splitlines():
+            if line.startswith("[BHP_JSON] "):
+                payload = json.loads(line[len("[BHP_JSON] ") :])
+        self.assertIsNotNone(payload)
+        self.assertEqual(payload["summary"], "测试摘要")
+        self.assertEqual(payload["summary_markdown"], "**测试摘要**")
 
 
 class FeishuSyncTest(unittest.TestCase):

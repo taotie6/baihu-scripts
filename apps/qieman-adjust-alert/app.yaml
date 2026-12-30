@@ -1,10 +1,10 @@
 spec_version: "v1"
 id: "qieman-adjust-alert"
 name: "且慢顾投调仓提醒"
-version: "1.2.1"
+version: "1.2.2"
 author: "taotie6"
 category: "投资工具"
-last_commit: "2026-12-15T15:39:19+08:00"
+last_commit: "2026-12-30T14:16:47+08:00"
 template:
   - tag: "QiemanAdjustAlert"
   - mise_languages: "python@3.12.11"
@@ -68,7 +68,8 @@ notifications:
       title_template: 且慢调仓提醒
       content_template: |-
         {{task_name}}
-        {{summary}}
+        {{summary_markdown}}
+      format: markdown
       enable_log: false
     - id: check-adjust-failed
       task_id: check-adjust

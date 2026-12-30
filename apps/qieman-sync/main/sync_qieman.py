@@ -721,6 +721,55 @@ def render_plan(report: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def render_plan_markdown(report: dict[str, Any]) -> str:
+    lines = [
+        f"**{report['name']}（{report['code']}）**",
+        f"**持仓**：{report['active_fund_count']} 只 · "
+        f"**已投入**：{_compact_number(report['invested_unit'])} 份",
+    ]
+    allocations = [
+        f"{group['class_name']} {group['target_percent'] * 100:.2f}%"
+        for group in report["groups"]
+        if group["target_percent"] > 0
+    ]
+    if allocations:
+        lines.append("**配置**：" + " / ".join(allocations))
+    if report["top_funds"]:
+        lines.append("")
+        lines.append("**前五持仓**")
+        lines.append("")
+        for fund in report["top_funds"]:
+            lines.append(f"- {fund['fund_name']} {fund['target_percent'] * 100:.2f}%")
+
+    adjustments = report["recent_adjustments"]
+    if adjustments:
+        lines.append("")
+        lines.append("**最近调仓**")
+        lines.append("")
+    for adjustment in adjustments:
+        items = adjustment["items"]
+        actions: list[str] = []
+        for item in items[:4]:
+            action = ORDER_CODE_MAP.get(item["order_code"], item["order_code"] or "调整")
+            fund_name = item["variety"] or item["fund_name"] or item["fund_code"]
+            units = (
+                abs(item["trade_unit"])
+                if item["order_code"] in ORDER_CODE_MAP
+                else item["trade_unit"]
+            )
+            actions.append(
+                f"{action}{fund_name} {_compact_number(units)}份"
+                f"@{_compact_number(item['nav'])}"
+            )
+        if len(items) > 4:
+            actions.append(f"另 {len(items) - 4} 项")
+        lines.append(
+            f"- **{format_date(adjustment['trade_date'])} "
+            f"#{adjustment['adjustment_id']}**：" + "；".join(actions)
+        )
+    return "\n".join(lines)
+
+
 def render_task_summary(
     reports: list[dict[str, Any]], feishu_status: str, failures: list[str] | None = None
 ) -> str:
@@ -729,6 +778,22 @@ def render_task_summary(
         content += f"\n\n飞书：{feishu_status}"
     if failures:
         content += "\n\n异常：" + "；".join(failures)
+    return content
+
+
+def render_task_summary_markdown(
+    reports: list[dict[str, Any]], feishu_status: str, failures: list[str] | None = None
+) -> str:
+    content = "\n\n".join(render_plan_markdown(report) for report in reports)
+    extra_blocks: list[str] = []
+    if feishu_status:
+        extra_blocks.append(f"**飞书**：{feishu_status}")
+    if failures:
+        extra_blocks.append("**异常**\n\n" + "\n".join(f"- {item}" for item in failures))
+    if extra_blocks:
+        if content:
+            content += "\n\n"
+        content += "\n\n".join(extra_blocks)
     return content
 
 
@@ -1392,9 +1457,14 @@ def main() -> int:
         log(f"ERROR: {feishu_status}", error=True)
 
     summary = render_task_summary(reports, feishu_status, failures)
+    summary_markdown = render_task_summary_markdown(reports, feishu_status, failures)
     log("\n" + summary)
     print(
-        "[BHP_JSON] " + json.dumps({"summary": summary}, ensure_ascii=False),
+        "[BHP_JSON] "
+        + json.dumps(
+            {"summary": summary, "summary_markdown": summary_markdown},
+            ensure_ascii=False,
+        ),
         flush=True,
     )
     if args.json:

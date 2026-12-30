@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import json
 import os
 import sys
 import unittest
@@ -171,6 +172,32 @@ class RenderTest(unittest.TestCase):
             "今日（2026-10-24）无调仓更新。",
         )
 
+    def test_markdown_alert_contains_rich_text_details(self) -> None:
+        markdown = ALERT.render_alert_markdown(
+            self.adjustments, "2026-10-22", now_ms=self.before_deadline
+        )
+        self.assertIn("**今日（2026-10-22）调仓提醒**", markdown)
+        self.assertIn("**#841 买入1份广发A500**", markdown)
+        self.assertIn("- **涉及计划**：长赢指数150计划、长赢指数S计划", markdown)
+        self.assertIn("- **跟车状态**：跟车截止 15:00", markdown)
+        self.assertIn("- **调仓明细**：买入广发A500 1份（买后 3 份）@1.0505", markdown)
+        self.assertIn(
+            "- **公告**：[查看公告](https://qieman.com/content/items/26125)", markdown
+        )
+
+    def test_markdown_alert_marks_expired_window(self) -> None:
+        markdown = ALERT.render_alert_markdown(
+            self.adjustments, "2026-10-22", now_ms=self.after_deadline
+        )
+        self.assertIn("- **跟车状态**：跟车已截止", markdown)
+        self.assertNotIn("跟车截止 15:00", markdown)
+
+    def test_markdown_alert_without_update(self) -> None:
+        self.assertEqual(
+            ALERT.render_alert_markdown([], "2026-10-24"),
+            "今日（2026-10-24）无调仓更新。",
+        )
+
     def test_marker_lines_are_stable(self) -> None:
         self.assertEqual(
             ALERT.render_marker([], now_ms=self.before_deadline),
@@ -201,6 +228,13 @@ class RenderTest(unittest.TestCase):
 
 
 class MainFlowTest(unittest.TestCase):
+    @staticmethod
+    def bhp_json(output: str) -> dict:
+        for line in output.splitlines():
+            if line.startswith("[BHP_JSON] "):
+                return json.loads(line[len("[BHP_JSON] ") :])
+        raise AssertionError(f"未找到 [BHP_JSON] 输出: {output}")
+
     def run_main(self, *argv: str) -> tuple[int, str]:
         out: list[str] = []
 
@@ -226,6 +260,8 @@ class MainFlowTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("NOTIFY_UPDATE=0 今日无调仓更新", output)
         self.assertIn("[BHP_VAR] summary=今日无调仓更新", output)
+        payload = self.bhp_json(output)
+        self.assertEqual(payload["summary_markdown"], "今日（2026-10-24）无调仓更新。")
 
     def test_update_run_emits_notification_variables(self) -> None:
         client = MagicMock()
@@ -237,6 +273,9 @@ class MainFlowTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("NOTIFY_UPDATE=1 #841", output)
         self.assertIn("[BHP_VAR] summary=#841 买入1份广发A500", output)
+        markdown = self.bhp_json(output)["summary_markdown"]
+        self.assertIn("**今日（2026-10-22）调仓提醒**", markdown)
+        self.assertIn("- **公告**：[查看公告](https://qieman.com/content/items/26125)", markdown)
 
     def test_all_plans_failed_exits_non_zero(self) -> None:
         client = MagicMock()
